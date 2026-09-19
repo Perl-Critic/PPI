@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- switch from Params::Util to Params::SomeUtil, fixing a bug where
+	  blessed arrayrefs were misparsed as source code instead of being
+	  rejected (RT#75561)
 	- report an unknown object or reference passed to PPI::Document->new
 	  as such, instead of an earlier error or "Unknown error parsing Perl
 	  document"
