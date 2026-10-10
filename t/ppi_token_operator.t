@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3076 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3068 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
@@ -40,10 +40,7 @@ NO_TILDE_DOT_ASSIGN: {
 	# Perl has no ~.= operator, because ~. is unary.
 	my $doc = safe_new \'$foo ~.= 2;';
 	my @ops = map $_->content, @{ $doc->find('Token::Operator') };
-	TODO: {
-		local $TODO = "~.= is still listed as an operator";
-		is_deeply \@ops, [ "~.", "=" ], "~.= is ~. followed by =";
-	}
+	is_deeply \@ops, [ "~.", "=" ], "~.= is ~. followed by =";
 }
 
 

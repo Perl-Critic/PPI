@@ -8,6 +8,7 @@ Revision history for Perl extension PPI
 	  one that is already registered (GH#474)
 	- PPI::Normal->register now also rejects an invalid layer for a
 	  function that is already registered
+	- parse ~.= as ~. and =, as perl has no ~.= operator
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
