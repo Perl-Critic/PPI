@@ -1691,43 +1691,33 @@ TODO: {
 # as Token::Magic everywhere, and PPI::Lexer's Statement::Sub rule needs a
 # Token::Word there, so `sub _ { "x" } print 1;` becomes ONE plain
 # PPI::Statement spanning both halves.
-TODO: {
-	local $TODO =
-		'PCL §31: sub _ { … } — the NAME _ after sub is lexed as'
-	  . ' Token::Magic, so no Statement::Sub is built and the FOLLOWING'
-	  . ' statement is swallowed';
-	test_document 'sub _ { "x" } print 1;', q{
-		Statement::Sub
-		    Token::Word                       sub
-		    Token::Word                           _
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Quote::Double              "x"
-		        Token::Structure                  }
-		Statement
-		    Token::Word                       print
-		    Token::Number                         1
-		    Token::Structure                      ;
-	};
-}
+test_document 'sub _ { "x" } print 1;', q{
+	Statement::Sub
+	    Token::Word                       sub
+	    Token::Word                           _
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "x"
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       print
+	    Token::Number                         1
+	    Token::Structure                      ;
+};
 
 # The forward declaration is no Statement::Sub either, though nothing after it
 # is swallowed.
-TODO: {
-	local $TODO = 'PCL §31: sub _; — the NAME _ after sub is lexed as'
-	  . ' Token::Magic, so no Statement::Sub is built';
-	test_document 'sub _; print 1;', q{
-		Statement::Sub
-		    Token::Word           sub
-		    Token::Word               _
-		    Token::Structure          ;
-		Statement
-		    Token::Word           print
-		    Token::Number             1
-		    Token::Structure          ;
-	};
-}
+test_document 'sub _; print 1;', q{
+	Statement::Sub
+	    Token::Word           sub
+	    Token::Word               _
+	    Token::Structure          ;
+	Statement
+	    Token::Word           print
+	    Token::Number             1
+	    Token::Structure          ;
+};
 
 # The CONTROL: a QUALIFIED name with the same last segment lexes correctly, so
 # the trigger really is the bare `_`.

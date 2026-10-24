@@ -290,43 +290,40 @@ sub test_subs {
 SUB_NAMED_UNDERSCORE: {
 	# `_` after `sub` is the sub's name: perl -e 'sub _ { "x" } print _()'
 	# prints x.  Anywhere else a lone `_` is the stat filehandle.
-	TODO: {
-		local $TODO = 'the _ naming a sub is lexed as the magic filehandle';
-		test_document 'sub _ { "x" } print 1;', q{
-			Statement::Sub
-			    Token::Word                       sub
-			    Token::Word                           _
-			    Structure::Block
-			        Token::Structure                  {
-			        Statement
-			            Token::Quote::Double              "x"
-			        Token::Structure                  }
-			Statement
-			    Token::Word                       print
-			    Token::Number                         1
-			    Token::Structure                      ;
-		};
-		test_document 'sub _; print 1;', q{
-			Statement::Sub
-			    Token::Word           sub
-			    Token::Word               _
-			    Token::Structure          ;
-			Statement
-			    Token::Word           print
-			    Token::Number             1
-			    Token::Structure          ;
-		};
-		test_statement 'sub _ { "x" }', q{
-			Statement::Sub
-			    Token::Word                       sub
-			    Token::Word                           _
-			    Structure::Block
-			        Token::Structure                  {
-			        Statement
-			            Token::Quote::Double              "x"
-			        Token::Structure                  }
-		};
-	}
+	test_document 'sub _ { "x" } print 1;', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           _
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "x"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Number                         1
+		    Token::Structure                      ;
+	};
+	test_document 'sub _; print 1;', q{
+		Statement::Sub
+		    Token::Word           sub
+		    Token::Word               _
+		    Token::Structure          ;
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+	test_statement 'sub _ { "x" }', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           _
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "x"
+		        Token::Structure                  }
+	};
 	test_statement 'print -f _;', q{
 		Token::Word       print
 		Token::Operator       -f
