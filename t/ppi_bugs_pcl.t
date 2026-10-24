@@ -1,0 +1,2122 @@
+#!/usr/bin/perl
+
+# Tokenizer and lexer cases found by PCL (Perl to Common Lisp,
+# https://github.com/Percolisp/pcl), one row per case, each checked against
+# what perl itself does with the snippet.  The upstream copy of PCL's
+# docs/ppi-bug-report.t; PCL's catalogue (docs/ppi-upstream-bugs.md) has a
+# section per case, and every TODO below names that section.
+#
+# Each row states the complete parse perl's reading of the snippet calls for.
+# A row still inside a TODO block is a case this PPI gets wrong.  A fix
+# removes the TODO block of exactly the rows it fixes.  Rows marked
+# "(control)" are the neighbouring spelling PPI already gets right.  The
+# comments describe PPI as it was when their rows were added, so beside a
+# row whose TODO block is gone they describe a bug that has since been fixed.
+
+use lib 't/lib';
+use PPI::Test::pragmas;
+use utf8;
+use Test::More tests => 91 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+
+use PPI             ();
+use PPI::Test::Tree qw( test_document test_statement );
+
+our $TODO;
+
+# The descriptions below are UTF-8 (use utf8), and several snippets name
+# variables in non-ASCII letters that their diagnostics print.
+binmode $_, ':utf8'
+  for Test::More->builder->output,
+  Test::More->builder->failure_output,
+  Test::More->builder->todo_output;
+
+# ── Bug 1: double dereference $$$ref is mis-tokenized as the PID var $$ ────────
+#
+# $$$ref means ${ ${ $ref } } (a double scalar deref).  Compare $$ref, which PPI
+# correctly gives as Cast '$' + Symbol '$ref'.  For $$$ref PPI instead emits the
+# special process-ID variable $$ (PPI::Token::Magic) + Symbol '$ref', so the
+# extra dereference is lost and there is no PID variable in this code at all.
+TODO: {
+	local $TODO = 'PCL §1: $$$ref (double dereference) tokenized as $$ + $ref';
+	test_statement '$$$ref', q{
+		Token::Cast    $
+		Token::Cast        $
+		Token::Symbol      $ref
+	};
+}
+
+# ── Bug 1b: $${EXPR} — the same mis-lex, plus a STRUCTURE error on the braces ──
+#
+# $${$ref} means ${ ${$ref} }.  PPI emits Magic '$$' again, and then — because
+# the braces follow what it believes is a variable — structures them as a
+# PPI::Structure::Subscript, i.e. a hash key.  Compare ${$ref}, which PPI
+# correctly gives as Cast '$' + PPI::Structure::Block.  A consumer that repairs
+# only the Magic still has a subscript with no base in front of it.
+TODO: {
+	local $TODO = 'PCL §1: $${$ref} tokenized as $$ + a Subscript';
+	test_statement '$${$ref}', q{
+		Token::Cast            $
+		Token::Cast                $
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $ref
+		    Token::Structure       }
+	};
+}
+
+# ── Bug 2: C99 hex-float literal 0x1.8p+1 is split into 5 tokens ───────────────
+#
+# Perl 5.22+ accepts hex floating-point literals; 0x1.8p+1 == 3.0 is ONE number.
+# PPI splits it into  Number::Hex '0x1' + Number::Float '.8' + Word 'p' +
+# Operator '+' + Number '1'.
+TODO: {
+	local $TODO = 'PCL §2: C99 hex-float literal 0x1.8p+1 split into 5 tokens';
+	test_statement 'my $n = 0x1.8p+1;', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Number::Float          0x1.8p+1
+		    Token::Structure              ;
+	};
+}
+
+# ── Bug 3: 7%-3 mis-tokenized as the magic hash %- (modulo operator lost) ──────
+#
+# `%-`/`%+` are the named-capture magic *hashes*; they only ever appear in term
+# position.  In `7%-3` the `%` follows a term (7) so it is the modulo operator
+# and `-3` is its operand — exactly what PPI gives for the spaced form `7 % -3`.
+# PPI instead emits Magic `%-`, losing the `%` operator.
+TODO: {
+	local $TODO = 'PCL §4: 7%-3 tokenized as the magic hash %- (modulo lost)';
+	test_statement '7%-3', q{
+		Token::Number    7
+		Token::Operator      %
+		Token::Number        -3
+	};
+}
+
+# ── Bug 4: for ${*$f} (LIST) {} — LEXER DIES ("Illegal state in 'for' …") ──────
+#
+# A block-deref lvalue as the foreach loop variable is valid Perl (it aliases
+# the glob's scalar slot per iteration):
+#
+#   $ perl -e 'no strict "refs"; my $f = "v"; for ${*$f} (5,11,33) { print "$v " }'
+#   5 11 33
+#
+# (It appears in perl's own test suite: t/op/for.t, the low-refcount-package-var
+# assert/SEGV regression test.)  PPI::Document->new returns undef on it —
+# not a mis-tokenization but a hard lexer failure:
+#   Lexer failed: Illegal state in 'for' compound statement
+# Plain `for $x (…)` is fine; `foreach ${*$f} (…)` fails identically, as does
+# the construct buried anywhere in a larger document (the whole parse dies).
+TODO: {
+	local $TODO = 'PCL §6: for ${*$f} (LIST) { } — LEXER DIES: "Illegal state'
+	  . ' in \'for\' compound statement"';
+	test_document
+	  'no strict "refs"; my $f = "v"; for ${*$f} (5,11,33) { print }', q{
+		Statement::Include
+		    Token::Word                  no
+		    Token::Word                      strict
+		    Token::Quote::Double             "refs"
+		    Token::Structure                 ;
+		Statement::Variable
+		    Token::Word                  my
+		    Token::Symbol                    $f
+		    Token::Operator                  =
+		    Token::Quote::Double             "v"
+		    Token::Structure                 ;
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Cast                  *
+		            Token::Symbol                    $f
+		        Token::Structure             }
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		            Token::Operator              ,
+		            Token::Number                33
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Word                  print
+		        Token::Structure             }
+	};
+}
+
+# ── Bug 5: a VARIABLE declaration's attribute is not a Token::Attribute ────────
+#
+# `my $x : shared = 1;` is valid Perl (prints 1).  PPI produces a
+# PPI::Token::Attribute for the same syntax on a SUB (`sub f : lvalue {…}`),
+# but inside a PPI::Statement::Variable the attribute run comes back as a bare
+# Operator ':' plus ordinary Words — indistinguishable from an unrelated
+# expression fragment, so a consumer that supports `my $x <trailing expr>`
+# silently takes ": shared = 1" as that expression.
+TODO: {
+	local $TODO =
+	  'PCL §8: A variable declaration\'s ATTRIBUTE is not a Token::Attribute';
+	test_statement 'my $x : shared = 1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $x
+		    Token::Operator           :
+		    Token::Attribute          shared
+		    Token::Operator           =
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+}
+
+# ── Bug 6: ${ PUNCTUATION } is a variable, but lexes as Cast + Block ───────────
+#
+# Perl's ${ NAME } accepts a punctuation name, so @{+} IS the magic array @+
+# (and ${!} is $!, %{+} is %+):
+#
+#   $ perl -e '"ab" =~ /(a)/; print "@{+}"'
+#   1 1
+#
+# PPI already folds the caret spelling (@{^CAPTURE} is one Magic token), but
+# leaves the punctuation ones as Cast + Block{lone Operator}.  A
+# deref block holding exactly one Operator token can never be an expression, so
+# the fold is unambiguous.
+TODO: {
+	local $TODO =
+	  'PCL §9: ${ PUNCTUATION } is a variable, but lexes as Cast + Block';
+	test_statement '@{+}', q{
+		Token::Magic  @{+}
+	};
+}
+
+# ── Bug 7: `for` takes only [my] $scalar, and swallows the rest of the file ────
+#
+# Both of these are valid Perl — `for \my %e (@l)` (under the refaliasing
+# feature, 5.22+) and `for my ($q, $r) (@l)` (n-at-a-time, 5.36+).  PPI's
+# loop-variable slot accepts neither, and unlike bug 4 it does not fail loudly:
+# the Statement::Compound keeps ONLY the keyword (and the `my`, where there is
+# one), and the rest of the construct plus every following
+# statement up to the next ';' is swallowed into one flat sibling statement.  So
+# a consumer sees a `for` with no list and no block, and loses unrelated code
+# with it.  (Compare `for my $q (@l) { A() } print "x";`, which parses into two
+# statements as expected.)
+TODO: {
+	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+	test_document 'for my ($q, $r) (@l) { A() } print "x";', q{
+		Statement::Compound
+		    Token::Word                       for
+		    Token::Word                           my
+		    Structure::List
+		        Token::Structure                  (
+		        Statement
+		            Token::Symbol                     $q
+		            Token::Operator                   ,
+		            Token::Symbol                     $r
+		        Token::Structure                  )
+		    Structure::List
+		        Token::Structure                  (
+		        Statement
+		            Token::Symbol                     @l
+		        Token::Structure                  )
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       A
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Quote::Double                  "x"
+		    Token::Structure                      ;
+	};
+}
+
+# ── Bug 8: /PATTERN/ after a paren-less WORD is read as division ───────────────
+#
+# After the name of a declared sub that is not a known unary operator, perl
+# expects a TERM, so the `/` starts a match against $_ (after an undeclared
+# bareword it reads the `/` as division, and `ok /x/, "d";` alone is a syntax
+# error, which is why the snippet below declares ok):
+#
+#   $ perl -e 'sub ok { print "ok(@_)\n" } $_ = "aa"; ok /a/, "desc"'
+#   ok(1 desc)
+#   $ perl -e '$_ = "aa"; print /a/, "\n"'      # print, a core list operator
+#   1
+#
+# PPI already gets this right after `grep`, `return`, `(` and `=`, but after any
+# other Word it emits Operator '/' + Word + Operator '/' — i.e. two divisions —
+# so the match, and the whole argument list with it, is lost.  A consumer cannot
+# recover it: the pattern's own text has been re-tokenized as code.
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	test_document 'sub ok { 1 } ok /x/, "d";', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    ok
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                ok
+		    Token::Regexp::Match           /x/
+		    Token::Operator                ,
+		    Token::Quote::Double           "d"
+		    Token::Structure               ;
+	};
+}
+
+# The statement MODIFIERS are the same bug and the same fix: `if` and `unless`
+# are right, `while` and `until` are not.  Their damage is worse than `ok`'s,
+# because a `(…)` group inside the pattern puts PPI back in term position — so
+# the CLOSING delimiter starts a match of its own and swallows the rest of the
+# FILE into one token.
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	test_document q{
+		1 while /(a+b?)x/g;
+		print "next\n";
+	}, q{
+		Statement
+		    Token::Number             1
+		    Token::Word                   while
+		    Token::Regexp::Match          /(a+b?)x/g
+		    Token::Structure              ;
+		Statement
+		    Token::Word               print
+		    Token::Quote::Double          "next\n"
+		    Token::Structure              ;
+	};
+}
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	test_statement '1 while /b(?{$n++})c/g;', q{
+		Token::Number         1
+		Token::Word               while
+		Token::Regexp::Match      /b(?{$n++})c/g
+		Token::Structure          ;
+	};
+}
+
+# The control: `if` is the same grammatical position and PPI reads it right.
+test_statement '1 if /(a+b?)x/;', q{
+	Token::Number         1
+	Token::Word               if
+	Token::Regexp::Match      /(a+b?)x/
+	Token::Structure          ;
+};
+
+# Bug 8b: the damage CASCADES, and it manufactures tokens that were never
+# written.  Having passed the closing `/` PPI is back in TERM position, so the
+# NEXT `/` opens a match that runs to the one after it — two adjacent `ok /…/`
+# statements collapse into ONE, with the second `ok` buried inside a
+# Regexp::Match token, and everything after them swallowed as well.
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	test_document q{
+		sub ok { 1 }
+		$_ = 'aaabccc';
+		 ok /a+b?c+/, "one";
+		 ok /a*b?c*/, "two";
+		print "done\n";
+	}, q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    ok
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Magic               $_
+		    Token::Operator                =
+		    Token::Quote::Single           'aaabccc'
+		    Token::Structure               ;
+		Statement
+		    Token::Word                ok
+		    Token::Regexp::Match           /a+b?c+/
+		    Token::Operator                ,
+		    Token::Quote::Double           "one"
+		    Token::Structure               ;
+		Statement
+		    Token::Word                ok
+		    Token::Regexp::Match           /a*b?c*/
+		    Token::Operator                ,
+		    Token::Quote::Double           "two"
+		    Token::Structure               ;
+		Statement
+		    Token::Word                print
+		    Token::Quote::Double           "done\n"
+		    Token::Structure               ;
+	};
+}
+
+# …and the pattern text between the two delimiters is tokenized as CODE, so a
+# `*` inside the SECOND pattern becomes a typeglob SYMBOL that appears nowhere
+# in the source.  A consumer that repairs `)*name` (bug 9) will faithfully
+# rewrite it, splicing a space into the middle of a regular expression.
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	test_document q{
+		sub ok { 1 }
+		$_ = 'aaabccc';
+		 ok /a+b?c+/, "one";
+		 ok /a*b?c*/, "two";
+	}, q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    ok
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Magic               $_
+		    Token::Operator                =
+		    Token::Quote::Single           'aaabccc'
+		    Token::Structure               ;
+		Statement
+		    Token::Word                ok
+		    Token::Regexp::Match           /a+b?c+/
+		    Token::Operator                ,
+		    Token::Quote::Double           "one"
+		    Token::Structure               ;
+		Statement
+		    Token::Word                ok
+		    Token::Regexp::Match           /a*b?c*/
+		    Token::Operator                ,
+		    Token::Quote::Double           "two"
+		    Token::Structure               ;
+	};
+}
+
+# Bug 8c: the worst spelling of the same manufacture.  When the pattern starts
+# with a QUOTE-LIKE LETTER, the token PPI builds after reading the `/` as
+# division is a quote-like OPERATOR, and it swallows the closing delimiter and
+# the rest of the file inside itself — so there is no closing-`/` token at all
+# for a consumer to find.  perl reads `ok /q*/, "four";` as a match of `q*`
+# against $_ (with Test::More's ok, it prints "ok 1 - four").  The class of the
+# manufactured token follows the LETTER: `m`/`s`/`y`/`tr` give a Regexp:: token
+# instead of a Quote:: one, so a consumer cannot even key on one class.  `x` is
+# not a quote-like letter, but `ok /x*/` is no control: PPI lexes it as Word,
+# Operator(*) and a Regexp::Match that runs to the end of the file.
+TODO: {
+	local $TODO =
+	  'PCL §11: /PATTERN/ after a paren-less WORD is tokenized as division';
+	for my $letter (qw( m q qq s y )) {
+		test_document qq{
+			sub ok { 1 }
+			\$_ = "zzz";
+			ok /$letter*/, "four";
+		}, qq{
+			Statement::Sub
+			    Token::Word                sub
+			    Token::Word                    ok
+			    Structure::Block
+			        Token::Structure           {
+			        Statement
+			            Token::Number              1
+			        Token::Structure           }
+			Statement
+			    Token::Magic               \$_
+			    Token::Operator                =
+			    Token::Quote::Double           "zzz"
+			    Token::Structure               ;
+			Statement
+			    Token::Word                ok
+			    Token::Regexp::Match           /$letter*/
+			    Token::Operator                ,
+			    Token::Quote::Double           "four"
+			    Token::Structure               ;
+		};
+	}
+}
+
+# ── Bug 9: `)*name` is lexed as a GLOB instead of multiplication ──────────────
+#
+# A `*` where a term has just ENDED can only be multiplication; a glob starts
+# where a TERM can.  perl agrees:
+#
+#   $ perl -e 'my ($s,$k)=(0,"ab"); $s += length($k)*length($k); print "$s\n"'
+#   4
+#
+# PPI makes `*length` one Token::Symbol when the previous token ends a term —
+# after `)`, `]`, a subscript `}`, a Symbol or a Quote.  With a NUMBER on the
+# left (`2*length($k)`) or a single space (`) * length`) it is correct, which is
+# what makes this easy to miss.  A consumer sees `Word List Symbol List` and has
+# no way back: the multiplication is gone.
+TODO: {
+	local $TODO = 'PCL §12: )*name — a * after a term is lexed as a GLOB, not'
+	  . ' multiplication';
+	test_statement '$s += length($k)*length($k);', q{
+		Token::Symbol              $s
+		Token::Operator                +=
+		Token::Word                    length
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Symbol              $k
+		    Token::Structure           )
+		Token::Operator                *
+		Token::Word                    length
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Symbol              $k
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+}
+
+# ── Bug 10: parsing depends on $/ — a trailing __END__ gains a newline ────────
+#
+# `$/` is the input-record separator for READING; it has no business affecting
+# how source text is tokenized.  With `$/` undef (slurp mode — what code that
+# has just read the source with `local $/` leaves behind), a document whose last
+# line is `__END__`/`__DATA__` comes back one byte longer: serialize is no
+# longer the identity, and the DATA section gains a line the file never had.
+TODO: {
+	local $TODO = 'PCL §13: Tokenization of a trailing __END__/__DATA__ section'
+	  . ' depends on $/';
+	my $src     = "# c\n__END__\n";
+	my $slurped = do { local $/; PPI::Document->new( \$src )->serialize };
+	is $slurped, $src,
+	  'serialize round-trips a trailing __END__ section regardless of $/';
+}
+
+# ── Bug 11: <FH> / <glob> after a list operator or a block is lexed as < … > ──
+#
+# `<…>` in TERM position is a readline/glob wherever that position comes from.
+# perl:
+#
+#   $ echo x | perl -e 'print <STDIN>'
+#   x
+#
+# PPI gets it right after `=` and after a comma, and wrong after a
+# list-operator Word (`sort <STDIN>`, `print <STDIN>`) or after a closing brace
+# it took for the end of a term (`map { $h{$_}++ } <op/*>`), where it emits
+# Operator('<') … Operator('>') — a comparison chain.  This is the same
+# operator-vs-term error as bugs 8 and 9, in the third direction.
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+	test_statement 'sort <STDIN>;', q{
+		Token::Word                 sort
+		Token::QuoteLike::Readline      <STDIN>
+		Token::Structure                ;
+	};
+}
+#
+# THE CASCADE, which is the expensive half: once `>` has been taken for an
+# operator, the NEXT `/` is in term position too, so it starts a match — and
+# an unterminated one swallows the rest of the statement.
+#
+#   $ perl -e 'open(my $f,"<","/etc/hostname"); my $x = 1 ? <$f> // "" : ""; print $x'
+#   <the first line of /etc/hostname>
+#
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+	test_statement 'my $x = $ok ? <$f> // "" : "";', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       $x
+		    Token::Operator                     =
+		    Token::Symbol                       $ok
+		    Token::Operator                     ?
+		    Token::QuoteLike::Readline          <$f>
+		    Token::Operator                     //
+		    Token::Quote::Double                ""
+		    Token::Operator                     :
+		    Token::Quote::Double                ""
+		    Token::Structure                    ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+	test_statement 'my $x = $ok ? <$f> / 2 : 0;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       $x
+		    Token::Operator                     =
+		    Token::Symbol                       $ok
+		    Token::Operator                     ?
+		    Token::QuoteLike::Readline          <$f>
+		    Token::Operator                     /
+		    Token::Number                       2
+		    Token::Operator                     :
+		    Token::Number                       0
+		    Token::Structure                    ;
+	};
+}
+#
+# THE CASCADE IS WORSE WHEN THE BODY IS A GLOB PATTERN, because the `/` that
+# starts the match is INSIDE the diamond — so the closing `>` is swallowed too,
+# and the match runs on to the next `/`, which is usually lines away:
+#
+#   $ ls ./nope-*-xyz ; perl -e 'my @f = sort <./nope-*-xyz>; print "ok\n"'
+#   ok
+#
+# `sort <./nope-*-xyz>; print "y"; print "z";` is FOUR tokens to PPI, the last
+# of them a Regexp::Match holding both prints.
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+	test_statement 'my @f = sort <./nope-*-xyz>;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @f
+		    Token::Operator                     =
+		    Token::Word                         sort
+		    Token::QuoteLike::Readline          <./nope-*-xyz>
+		    Token::Structure                    ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+	test_document 'my @f = sort <./a-*>; print "y";', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @f
+		    Token::Operator                     =
+		    Token::Word                         sort
+		    Token::QuoteLike::Readline          <./a-*>
+		    Token::Structure                    ;
+		Statement
+		    Token::Word                     print
+		    Token::Quote::Double                "y"
+		    Token::Structure                    ;
+	};
+}
+
+# ── Bug 12: `)` followed by -1 swallows the operator into a negative NUMBER ───
+#
+#   $ perl -e 'print( (1+2)-1 )'
+#   2
+#
+# After `)` a term has ENDED, so `-` is an operator.  PPI emits Number('-1'),
+# and the subtraction is gone: the consumer sees two adjacent terms.  With a
+# space (`(1+2) - 1`) it is correct, which is what makes it easy to miss.
+TODO: {
+	local $TODO = 'PCL §15: ) followed by -1 — the operator is swallowed into a'
+	  . ' negative NUMBER';
+	test_statement 'my $x = (1+2)-1;', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $x
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  1
+		            Token::Operator                +
+		            Token::Number                  2
+		        Token::Structure               )
+		    Token::Operator                    -
+		    Token::Number                      1
+		    Token::Structure                   ;
+	};
+}
+
+# ── Bug 13: perl 5.40's `^^` (logical XOR) is two `^` operators ───────────────
+#
+# 5.40 added `^^`.  PPI emits Operator('^') twice, which reads as two bitwise
+# XORs in a row, something perl rejects as a syntax error (`$a ^ ^ $b`).
+TODO: {
+	local $TODO =
+	  'PCL §16: perl 5.40\'s ^^ (logical XOR) is tokenized as two ^ operators';
+	test_statement 'my $r = $a ^^ $b;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $r
+		    Token::Operator           =
+		    Token::Symbol             $a
+		    Token::Operator           ^^
+		    Token::Symbol             $b
+		    Token::Structure          ;
+	};
+}
+
+# ── Bug 14: a SUBSCRIPT after a deref / a KV slice gets the wrong structure ───
+#
+# `${$r}[0]` is element 0 of @$r and `%h{...}` (5.20+) is a key/value slice: the
+# bracketed part SUBSCRIPTS what precedes it.  PPI builds Structure::Constructor
+# (an anonymous arrayref) and Structure::Block (a code block) instead — while
+# the sibling `@h{...}` correctly gets a Structure::Subscript.
+TODO: {
+	local $TODO = 'PCL §17: A SUBSCRIPT after a deref or a KV slice is'
+	  . ' structured as something else';
+	test_statement 'my $v = ${$r}[0];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $v
+		    Token::Operator                    =
+		    Token::Cast                        $
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Symbol                  $r
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  0
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+}
+
+# ── Bug 15: `finally {…}` is not part of the try statement, and eats the next ─
+#
+# With `use feature 'try'` in scope, `try {…} catch (VAR) {…} finally {…}` is
+# ONE self-terminating statement.  PPI builds a Statement::Compound for the
+# try/catch part and stops; `finally {…}` starts an unterminated statement that
+# then swallows everything up to the next `;` — here, a whole assertion.
+TODO: {
+	local $TODO = 'PCL §18: finally { … } is not part of the try statement —'
+	  . ' and eats the next one';
+	test_document q{
+		use feature 'try';
+		try { foo(); } catch ($e) { bar($e); } finally { baz(); }
+		is($x, 1, 'desc');
+	}, q{
+		Statement::Include
+		    Token::Word                            use
+		    Token::Word                                feature
+		    Token::Quote::Single                       'try'
+		    Token::Structure                           ;
+		Statement::Compound
+		    Token::Word                            try
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            foo
+		            Structure::List
+		                Token::Structure                       (
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		    Token::Word                                catch
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $e
+		        Token::Structure                       )
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            bar
+		            Structure::List
+		                Token::Structure                       (
+		                Statement::Expression
+		                    Token::Symbol                          $e
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		    Token::Word                                finally
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            baz
+		            Structure::List
+		                Token::Structure                       (
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		Statement
+		    Token::Word                            is
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $x
+		            Token::Operator                        ,
+		            Token::Number                          1
+		            Token::Operator                        ,
+		            Token::Quote::Single                   'desc'
+		        Token::Structure                       )
+		    Token::Structure                           ;
+	};
+}
+
+# ── Bug 16: a call to a sub named `x` is lexed as the repetition operator ────
+#
+# `x` is both an operator and a legal sub name, and perl decides by asking
+# whether a complete TERM precedes it.  After a list operator there is none, so
+# `print x(), "|\n"` calls x() — PPI counts the Word `print` as a term and
+# emits Operator(x), which reads as "print $_ repeated () times".
+TODO: {
+	local $TODO = 'PCL §19: A call to a sub named x after a list operator is'
+	  . ' lexed as the repetition operator';
+	test_document 'sub x { "PKG" } print x(), "|\n";', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           x
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "PKG"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Word                           x
+		    Structure::List
+		        Token::Structure                  (
+		        Token::Structure                  )
+		    Token::Operator                       ,
+		    Token::Quote::Double                  "|\n"
+		    Token::Structure                      ;
+	};
+}
+
+# ── Bug 16b: the same `x` STARTING a statement ──────────────────────────────
+#
+# `x` is INFIX, so a statement cannot begin with it — yet PPI begins one with it
+# whenever the previous token is a sub definition's closing brace, which is
+# exactly how a sub named `x` is called with neither parens nor arguments.
+# perl's own t/op/lexsub.t writes this twice, as `{ state sub x {…} x }` and
+# as `{ my sub x {…} x }`.
+TODO: {
+	local $TODO = 'PCL §19: A call to a sub named x after a list operator is'
+	  . ' lexed as the repetition operator';
+	test_document 'sub x { print "PKG\n" } x', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           x
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       print
+		            Token::Quote::Double                  "PKG\n"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       x
+	};
+}
+TODO: {
+	local $TODO = 'PCL §19: A call to a sub named x after a list operator is'
+	  . ' lexed as the repetition operator';
+	test_document 'my sub x { print "LEX\n" } x', q{
+		Statement::Sub
+		    Token::Word                       my
+		    Token::Word                           sub
+		    Token::Word                           x
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       print
+		            Token::Quote::Double                  "LEX\n"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       x
+	};
+}
+
+# The `;` spelling proves the intent: one added semicolon and PPI lexes the
+# very same `x` as the Word it is.
+test_document 'sub x { print "PKG\n" }; x', q{
+	Statement::Sub
+	    Token::Word                       sub
+	    Token::Word                           x
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Word                       print
+	            Token::Quote::Double                  "PKG\n"
+	        Token::Structure                  }
+	Statement::Null
+	    Token::Structure                  ;
+	Statement
+	    Token::Word                       x
+};
+
+# ── Bug 17: only one of perl's three ways to enable `try` is recognised ──────
+#
+# `use feature 'try'`, `use experimental 'try'` and the version bundles
+# `use v5.40` / `use 5.040` all enable the same feature in perl.  PPI knows only
+# the first, so under the other two the construct lexes like the no-pragma case:
+# ONE unterminated statement that swallows the statement after it.
+TODO: {
+	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
+	  . ' recognised, so the construct mis-lexes';
+	test_document q{
+		use v5.40;
+		try { foo(); } catch ($e) { bar($e); }
+		is($x, 1, 'desc');
+	}, q{
+		Statement::Include
+		    Token::Word                            use
+		    Token::Number::Version                     v5.40
+		    Token::Structure                           ;
+		Statement::Compound
+		    Token::Word                            try
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            foo
+		            Structure::List
+		                Token::Structure                       (
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		    Token::Word                                catch
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $e
+		        Token::Structure                       )
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            bar
+		            Structure::List
+		                Token::Structure                       (
+		                Statement::Expression
+		                    Token::Symbol                          $e
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		Statement
+		    Token::Word                            is
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $x
+		            Token::Operator                        ,
+		            Token::Number                          1
+		            Token::Operator                        ,
+		            Token::Quote::Single                   'desc'
+		        Token::Structure                       )
+		    Token::Structure                           ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
+	  . ' recognised, so the construct mis-lexes';
+	test_document q{
+		use experimental 'try';
+		try { foo(); } catch ($e) { bar($e); }
+		is($x, 1, 'desc');
+	}, q{
+		Statement::Include
+		    Token::Word                            use
+		    Token::Word                                experimental
+		    Token::Quote::Single                       'try'
+		    Token::Structure                           ;
+		Statement::Compound
+		    Token::Word                            try
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            foo
+		            Structure::List
+		                Token::Structure                       (
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		    Token::Word                                catch
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $e
+		        Token::Structure                       )
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Word                            bar
+		            Structure::List
+		                Token::Structure                       (
+		                Statement::Expression
+		                    Token::Symbol                          $e
+		                Token::Structure                       )
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		Statement
+		    Token::Word                            is
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Symbol                          $x
+		            Token::Operator                        ,
+		            Token::Number                          1
+		            Token::Operator                        ,
+		            Token::Quote::Single                   'desc'
+		        Token::Structure                       )
+		    Token::Structure                           ;
+	};
+}
+
+# …and it must not answer about a feature it was not asked about: the
+# experimental branch returns `signatures => 0` for ANY argument list, so this
+# turns OFF the signatures the line before switched on.
+TODO: {
+	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
+	  . ' recognised, so the construct mis-lexes';
+	my $doc = PPI::Document->new(
+		\"use feature 'signatures';\nuse experimental 'try';\n" );
+	my ( undef, $experimental ) = @{ $doc->find('PPI::Statement::Include') };
+	is_deeply $experimental->feature_mods, { try => 'perl' },
+	  "use experimental 'try' enables try and says nothing about signatures";
+}
+
+# ── Bug 20: a term-initial `~~` is lexed as the smart-match operator ─────────
+# `~~` is the smart match only where an operator may stand.  Where a TERM is
+# expected perl reads two complements — `~(~$x)`, the scalar-context idiom
+# (`~~3.7` is 3, `~~"abc"` stays "abc") that perl's own t/op/bop.t asserts
+# twice.  PPI gives one Operator token in every position, so a statement that
+# starts an argument with it has a binary operator with no left operand.  (PPI
+# makes this term-or-not decision for `x` and for `/PATTERN/`, though not
+# everywhere correctly: see bugs 8 and 16.)
+TODO: {
+	local $TODO =
+	  'PCL §21: A term-initial ~~ is lexed as the smart-match operator';
+	test_statement 'is(~~$y, 3);', q{
+		Token::Word                is
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Operator            ~
+		        Token::Operator            ~
+		        Token::Symbol              $y
+		        Token::Operator            ,
+		        Token::Number              3
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+}
+
+# ── Bug 21: a filetest after a SCALAR filehandle is split into `-` + WORD ────
+# `print FILEHANDLE LIST` takes a bareword, a scalar or a block as the handle,
+# and a leading `-X` in the LIST is ONE filetest operator in all three (perl
+# -MO=Deparse agrees).  PPI gets the bareword right and splits the scalar and
+# block forms into Operator('-') + Word('e') — a subtraction of a call.  There
+# is no competing reading to protect: `-e` cannot be a binary operator at all,
+# and `$n -e $b` is a perl syntax error.  Adjacency is the discriminator —
+# `print $fh - e $f` really IS a subtraction printed to STDOUT,
+# `$fh - $f->e` (perl -MO=Deparse), and perl honours the space.
+TODO: {
+	local $TODO =
+	  'PCL §22: A filetest after a SCALAR filehandle is split into - + WORD';
+	test_statement 'print $fh -e $f;', q{
+		Token::Word       print
+		Token::Symbol         $fh
+		Token::Operator       -e
+		Token::Symbol         $f
+		Token::Structure      ;
+	};
+}
+
+# The block-handle form splits the same way…
+TODO: {
+	local $TODO =
+	  'PCL §22: A filetest after a SCALAR filehandle is split into - + WORD';
+	test_statement 'print {$x} -e $f;', q{
+		Token::Word            print
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $x
+		    Token::Structure       }
+		Token::Operator            -e
+		Token::Symbol              $f
+		Token::Structure           ;
+	};
+}
+
+# …while the BAREWORD handle already lexes correctly — the inverse that shows
+# the two paths disagree about the same operator.
+test_statement 'print STDERR -e $f;', q{
+	Token::Word       print
+	Token::Word           STDERR
+	Token::Operator       -e
+	Token::Symbol         $f
+	Token::Structure      ;
+};
+
+# ── Bug 22: a `$` scalar with a NON-ASCII name splits into Cast + Word ───────
+# perl has allowed unicode identifiers since 5.8.  PPI reads them for every
+# sigil except `$`: PPI/Token/Unknown.pm's `$` branch tests /[a-z_]/i where its
+# `*`, `%`, `&` and `@` siblings test /[\w:]/.  The name itself is fine — once
+# the token is classed Symbol, PPI::Token::Symbol consumes it with
+# m/\G([\w:\']+)/gc.
+TODO: {
+	local $TODO =
+	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
+	test_document qq{
+		use utf8;
+		\$\x{ff38} = 1;
+	}, q{
+		Statement::Include
+		    Token::Word           use
+		    Token::Word               utf8
+		    Token::Structure          ;
+		Statement
+		    Token::Symbol:        "\$\x{ff38}"
+		    Token::Operator           =
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+}
+
+# The same name under `%` lexes correctly — the inverse that shows the two
+# paths disagree about the same identifier.
+test_document qq{
+	use utf8;
+	%\x{ff38} = ();
+}, q{
+	Statement::Include
+	    Token::Word               use
+	    Token::Word                   utf8
+	    Token::Structure              ;
+	Statement
+	    Token::Symbol:            "%\x{ff38}"
+	    Token::Operator               =
+	    Structure::List
+	        Token::Structure          (
+	        Token::Structure          )
+	    Token::Structure              ;
+};
+
+# Second-order: because the lexer sees a bareword, the subscript that follows
+# is built as a BLOCK (and `[…]` as an anonymous-array constructor), so the
+# statement is not a subscripted variable at all.
+TODO: {
+	local $TODO =
+	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
+	test_document qq{
+		use utf8;
+		\$\x{ff38}{a} = 1;
+	}, q{
+		Statement::Include
+		    Token::Word                    use
+		    Token::Word                        utf8
+		    Token::Structure                   ;
+		Statement
+		    Token::Symbol:                 "\$\x{ff38}"
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Operator                    =
+		    Token::Number                      1
+		    Token::Structure                   ;
+	};
+}
+
+# Same bug, worse consequence: a non-ASCII FOREACH loop variable makes the LEXER
+# fail the whole document ("Illegal state in 'foreach' compound statement"),
+# because the foreach-slot state machine sees the Cast the `$` split produced
+# where it expects a Symbol.  `for (my $X=0;...)` and `while (my $X = ...)`
+# don't fail the document, though their variable is still a Cast and a Word.
+# PPI::Document->new returns undef, so no repair is possible.
+TODO: {
+	local $TODO =
+	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
+	test_document qq{
+		use utf8;
+		for my \$\x{ff29} (1,2) { 1 }
+	}, q{
+		Statement::Include
+		    Token::Word                  use
+		    Token::Word                      utf8
+		    Token::Structure                 ;
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Word                      my
+		    Token::Symbol:                   "\$\x{ff29}"
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                1
+		            Token::Operator              ,
+		            Token::Number                2
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+	};
+}
+
+# ── Bug 24: a PUNCTUATION-named array is split into Cast + Operator ───────────
+#
+# perl lets any punctuation character name a global, and real code writes them:
+# t/re/subst.t:346 is `ok( ! @?, 'parsing of split subst with comment' );`.
+# PPI's %MAGIC has entries for four punctuation arrays (@-, @+, @*, @_), and
+# its Symbol name regex is word-bounded, so every OTHER punctuation name falls
+# through to the `@` CAST branch and the next character is tokenized alone.
+#
+# It is not a missing feature: in valid perl a `@` Cast is only ever followed by
+# `$`, `{` or an identifier, so `Cast + Operator` is a parse of no legal program
+# at all.  perl accepts @? @! @. @/ @~ @^ @& @% @= @< @> (probed on 5.28 to
+# 5.42).
+TODO: {
+	local $TODO =
+	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
+	test_statement '@? = (1,2);', q{
+		Token::Magic               @?
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Number              1
+		        Token::Operator            ,
+		        Token::Number              2
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+}
+
+# The documented siblings prove the intent — @- and @+ ARE single Magic tokens,
+# so the name rule is an enumeration where perl has a character class.
+TODO: {
+	local $TODO =
+	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
+	test_statement 'my $n = scalar(@!);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $n
+		    Token::Operator                    =
+		    Token::Word                        scalar
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Magic                   @!
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+}
+
+# The `%` sigil is worse, because there is no Cast to notice: `keys %?` comes
+# out as Word(keys) Operator(%) Operator(?), i.e. a modulus of nothing.  perl
+# decides by POSITION, and the surprise is which way it goes:
+#
+#   $ perl -e 'sub f { 7 } print f % 3, "\n"'
+#   7                        # `%3, "\n"` is the HASH %3, passed to f
+#   $ perl -e 'sub f { 7 } print f() % 3, "\n"'
+#   1                        # after `)` a term has ended: modulo
+TODO: {
+	local $TODO =
+	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
+	test_statement 'my @k = keys %?;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             @k
+		    Token::Operator           =
+		    Token::Word               keys
+		    Token::Magic              %?
+		    Token::Structure          ;
+	};
+}
+
+# ── Bug 25: `-name` after a token that ENDS A TERM is one negative-bareword ───
+#
+# The third sibling of bugs 12 (`)*name`) and 15 (`)-1`).  After a `)` a term
+# has ended, so `-` is binary minus; the negative-bareword string form can only
+# start where a TERM can.  perl -MO=Deparse gives `length($s) - length($t)` for
+# `length($s)-length($t)` (with the constants below it folds everything to 2).
+# A space fixes the lexing, and PPI already makes exactly this operator-vs-term
+# decision correctly for `x` and for `/PATTERN/`.
+TODO: {
+	local $TODO = 'PCL §25: -name after a token that ENDS A TERM is lexed as'
+	  . ' one negative-bareword Word';
+	test_statement 'my $z = length("abc")-length("a");', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         $z
+		    Token::Operator                       =
+		    Token::Word                           length
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Quote::Double              "abc"
+		        Token::Structure                  )
+		    Token::Operator                       -
+		    Token::Word                           length
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Quote::Double              "a"
+		        Token::Structure                  )
+		    Token::Structure                      ;
+	};
+}
+
+# The spaced spelling proves the intent: the SAME source with one blank added
+# lexes the way perl reads both of them.
+test_statement 'my $z = length("abc") - length("a");', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $z
+	    Token::Operator                       =
+	    Token::Word                           length
+	    Structure::List
+	        Token::Structure                  (
+	        Statement::Expression
+	            Token::Quote::Double              "abc"
+	        Token::Structure                  )
+	    Token::Operator                       -
+	    Token::Word                           length
+	    Structure::List
+	        Token::Structure                  (
+	        Statement::Expression
+	            Token::Quote::Double              "a"
+	        Token::Structure                  )
+	    Token::Structure                      ;
+};
+
+# ── Bug 26: a glob named by PUNCTUATION or DIGITS is split into two tokens ────
+#
+# perl names a glob with whatever names a variable, and punctuation and digits
+# name variables, so `*-`, `*!` and `*1` are globs.  perl's own test suite
+# writes them: `*X = *-;` (t/re/reg_namedcapture.t:18) aliases the
+# named-capture hash, `local *a = *1;` (t/re/subst.t:951) aliases $1.
+#
+#   $ perl -e '"X"=~/(?<X>X)/; our %X; *X = *-; print keys %X'
+#   X
+#
+# PPI::Token::Symbol's name is word-bounded, so only `*word` is a Symbol; the
+# rest arrive as Operator('*') + Operator/Number.  Same class as bug 24
+# (`@?` → Cast + Operator), one sigil over.
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+	test_document 'our %X; *X = *-;', q{
+		Statement::Variable
+		    Token::Word           our
+		    Token::Symbol             %X
+		    Token::Structure          ;
+		Statement
+		    Token::Symbol         *X
+		    Token::Operator           =
+		    Token::Symbol             *-
+		    Token::Structure          ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+	test_statement 'local *a = *1;', q{
+		Statement::Variable
+		    Token::Word           local
+		    Token::Symbol             *a
+		    Token::Operator           =
+		    Token::Symbol             *1
+		    Token::Structure          ;
+	};
+}
+
+# Two more spellings of the same bug.  `*^R` is perl's caret convention for the
+# glob named chr(18) — the one `$^R` reads — so it is three tokens, not two:
+#
+#   $ perl -e 'our $s = "V"; *^R = *s; print $^R'
+#   V
+#
+# and `*]` (t/op/tie_fetch_count.t:189) is the glob whose scalar slot is `$]`,
+# where PPI hands the bracket over as a Token::Structure parked in a
+# PPI::Statement::UnmatchedBrace.
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+	test_statement '*^R = *g;', q{
+		Token::Symbol     *^R
+		Token::Operator       =
+		Token::Symbol         *g
+		Token::Structure      ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+	test_statement 'tie my $v => "main", *];', q{
+		Token::Word           tie
+		Token::Word               my
+		Token::Symbol             $v
+		Token::Operator           =>
+		Token::Quote::Double      "main"
+		Token::Operator           ,
+		Token::Symbol             *]
+		Token::Structure          ;
+	};
+}
+
+# And the SIGIL spelling, where NEITHER token is an Operator: `$@` is a
+# variable, so `*@` is the glob that holds it — but `@` is also a sigil, so PPI
+# makes both tokens Casts.  perl's t/op/local.t:824 is `local *@;`.
+#
+#   $ perl -e 'eval { die "b\n" }; { local *@; } print "kept=[$@]"'
+#   kept=[b
+#   ]
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+	test_statement 'local *@;', q{
+		Statement::Variable
+		    Token::Word           local
+		    Token::Symbol             *@
+		    Token::Structure          ;
+	};
+}
+
+# ── Bug 27: ->symbol answers `%x` for the `$x` in `*$x{SLOT}` ────────────────
+# NOT a mis-tokenization — the token stream for `*$x{SCALAR}` is right
+# (Cast(*) Symbol($x) Structure::Subscript({SCALAR})).  It is ->symbol, the
+# method documented to return "the ACTUAL symbol this token refers to", which
+# resolves `$foo{…}` to `%foo` UNLESS a cast trumps the braces — and its cast
+# set is `qw{ $ @ % }`, so `*` is missing.  But `*$x{SCALAR}` is perl's
+# glob-slot syntax, `*{$x}{SCALAR}`, whose operand is the SCALAR $x:
+#
+#   $ perl -e 'our $n = "g"; *{$n} = \10; print ${*$n{SCALAR}}'
+#   10
+#
+# and `*$x[0]{…}` is not valid perl at all, so braces after a `*` cast are
+# never an element access.  Five sites in core Carp.pm depend on it
+# (`*$_{HASH}`, `${*$_{SCALAR}}`), plus t/op/filetest.t, t/op/stat.t,
+# t/op/gv.t and t/uni/parser.t.  One-token fix: add `*` to
+# %cast_which_trumps_braces in PPI/Token/Symbol.pm.
+TODO: {
+	local $TODO = 'PCL §27: ->symbol answers %x for the $x in *$x{SLOT}';
+	my $doc = PPI::Document->new( \'my $x = *$a{SCALAR};' );
+	my ($symbol) = grep { $_->isa('PPI::Token::Symbol') && $_->content eq '$a' }
+	  $doc->tokens;
+	is $symbol->symbol, '$a',
+	  '`$a` under a `*` cast is the SCALAR $a — the glob-slot operand';
+}
+TODO: {
+	local $TODO = 'PCL §27: ->symbol answers %x for the $x in *$x{SLOT}';
+	my $doc = PPI::Document->new( \'return *$_{HASH};' );
+	my ($symbol) =
+	  grep { $_->isa('PPI::Token::Magic') && $_->content eq '$_' } $doc->tokens;
+	is $symbol->symbol, '$_',
+	  '`$_` under a `*` cast is $_, not %_ (core Carp.pm:34)';
+}
+
+# ── Bug 28: `$x.2` — the `.` is absorbed into a Number::Float ────────────────
+#
+# The fourth sibling of bugs 12 (`)*name`), 15 (`)-1`) and 25 (`)-name`), and
+# the same operator-vs-term decision.  perl starts a number at `.` only where a
+# TERM is expected; after a complete term the `.` is concatenation, so `$_.2` is
+# `$_ . 2` (perl -MO=Deparse gives `$_ . '2'`).  PPI leaves NO operator in the
+# stream at all, so a consumer sees two juxtaposed terms.  A space or a
+# non-digit on the right fixes it — the bug needs the digit adjacent.
+TODO: {
+	local $TODO = 'PCL §28: $x.2 — a . followed by a digit after a term is'
+	  . ' lexed as a Number::Float, so the concatenation OPERATOR disappears';
+	test_statement 'my $x = $_.2;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $x
+		    Token::Operator           =
+		    Token::Magic              $_
+		    Token::Operator           .
+		    Token::Number             2
+		    Token::Structure          ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §28: $x.2 — a . followed by a digit after a term is'
+	  . ' lexed as a Number::Float, so the concatenation OPERATOR disappears';
+	test_statement 'my $z = $y[1].3;', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $z
+		    Token::Operator                    =
+		    Token::Symbol                      $y
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Operator                    .
+		    Token::Number                      3
+		    Token::Structure                   ;
+	};
+}
+
+# The spaced spelling proves the intent: the SAME source with one blank added
+# lexes the way perl reads both of them.
+test_statement 'my $x = $_ . 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Magic              $_
+	    Token::Operator           .
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# …and the NEGATIVE, which PPI gets right and must keep getting right: where a
+# TERM is expected, `.5` really is the number one half.
+test_statement 'my $x = .5;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 $x
+	    Token::Operator               =
+	    Token::Number::Float          .5
+	    Token::Structure              ;
+};
+
+# ── Bug 29: a DEREFERENCE as the foreach loop variable fails the LEXER ────────
+#
+# Besides a plain scalar, perl accepts a scalar dereference as the foreach loop
+# variable (not just any lvalue: `for $h{a} (...)` is a syntax error), which
+# aliases a symbol-ref target for the loop's duration; perl's own t/op/for.t
+# uses `for ${*$f} (5,11,33)`:
+#   our $z = 7; my $f = "z"; no strict "refs";
+#   for $$f (5,11) { ... }        # perl: aliases $z, restores it afterwards
+# PPI does not merely mis-tokenize these — PPI::Document->new returns undef
+# ("Lexer failed: Illegal state in 'for' compound statement"), so the WHOLE
+# FILE is lost.  The same dereference outside a for head lexes fine, so the
+# fault is in the for-compound lexer's loop-variable slot.
+TODO: {
+	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
+	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+	test_statement 'for $$f (1,2) { }', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Token::Symbol                    $f
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                1
+		            Token::Operator              ,
+		            Token::Number                2
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Token::Structure             }
+	};
+	test_statement 'for ${$f} (1,2) { }', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Symbol                $f
+		        Token::Structure             }
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                1
+		            Token::Operator              ,
+		            Token::Number                2
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Token::Structure             }
+	};
+	test_statement 'for ${*$f} (5,11,33) { }', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Cast                  *
+		            Token::Symbol                    $f
+		        Token::Structure             }
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		            Token::Operator              ,
+		            Token::Number                33
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Token::Structure             }
+	};
+}
+
+# The controls PPI gets right and must keep getting right.
+test_statement 'my $x = ${*$f};', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $x
+	    Token::Operator                =
+	    Token::Cast                    $
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Cast                *
+	            Token::Symbol                  $f
+	        Token::Structure           }
+	    Token::Structure               ;
+};
+test_statement 'for $x (1,2) { }', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Symbol                    $x
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                1
+	            Token::Operator              ,
+	            Token::Number                2
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Token::Structure             }
+};
+
+# ── Bug 29a: a DECLARED REF as the foreach loop variable falls OUT of the
+# compound ───────────────────────────────────────────────────────────────────
+#
+# The same for-compound lexer, one step milder.  `for my \$x (LIST) {…}` (the
+# `declared_refs` feature, perl 5.26+) does not fail the lexer — it builds a
+# Statement::Compound holding ONLY the two Words and leaves the loop variable,
+# the list and the block in a SIBLING PPI::Statement, so the document exists
+# and is silently wrong-shaped.  Under `use feature qw(refaliasing
+# declared_refs)` perl runs the loop, aliasing $x to each element's referent;
+# without those features it refuses to compile it.
+TODO: {
+	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
+	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+	test_statement 'for my \$x (\$main::y) { 1 }', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Word                    my
+		    Token::Cast                    \
+		    Token::Symbol                  $x
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Cast                \
+		            Token::Symbol              $main::y
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+	};
+	test_statement 'foreach my \@a (\@main::b) { 1 }', q{
+		Statement::Compound
+		    Token::Word                foreach
+		    Token::Word                    my
+		    Token::Cast                    \
+		    Token::Symbol                  @a
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Cast                \
+		            Token::Symbol              @main::b
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+	};
+}
+
+# The control PPI gets right and must keep getting right: `my` plus a PLAIN
+# symbol stays inside the compound.
+test_statement 'for my $x (1,2) { 1 }', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Word                      my
+	    Token::Symbol                    $x
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                1
+	            Token::Operator              ,
+	            Token::Number                2
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Number                1
+	        Token::Structure             }
+};
+
+# ── Bug 30: an indented here-doc's INDENTATION over-counts when the delimiter
+#            itself begins with whitespace, or is empty ──────────────────────
+#
+# perl strips the whitespace standing BEFORE the delimiter TEXT on the
+# terminator line.  PPI::Token::HereDoc::_indent takes `^(\s*)` of the WHOLE
+# terminator line, so `<<~' EOF'` counts the delimiter's own leading space as
+# indentation (and `<<~''` counts the NEWLINE); _is_match_indent then fails and
+# the body is left unstripped — or, when the body is indented as far as the
+# over-count, it is stripped one character too many.
+TODO: {
+	local $TODO =
+		'PCL §30: An indented here-doc\'s INDENTATION is ^(\s*) of'
+	  . ' the whole terminator line, so a delimiter that begins with whitespace'
+	  . ' (or is empty) over-counts';
+	for my $c (
+
+		# [ source, what heredoc() should give, label ]
+		[
+			"print <<~' EOF'\n  some data\n   EOF\n",
+			"some data\n",
+			"<<~' EOF' strips the 2 spaces before the delimiter"
+		],
+		[
+			"print <<~' EOF '\n  some data\n   EOF \n",
+			"some data\n",
+			"<<~' EOF ' strips the 2 spaces before the delimiter"
+		],
+		[
+			"print <<~\"  EOF\"\n    some data\n      EOF\n",
+			"some data\n",
+			'<<~"  EOF" strips the 4 spaces before the delimiter'
+		],
+		[
+			"print <<~' EOF'\n   some data\n   EOF\n",
+			" some data\n",
+			"<<~' EOF' over a 3-space body leaves one space (no over-strip)"
+		],
+		[
+			"print <<~''\n  some data\n  \n",
+			"some data\n",
+			"<<~'' strips the terminator line's 2 spaces"
+		],
+	  )
+	{
+		my ( $src, $want, $label ) = @{$c};
+		my $doc = PPI::Document->new( \$src );
+		my ($heredoc) = @{ $doc->find('PPI::Token::HereDoc') };
+		is join( '', $heredoc->heredoc ), $want, $label;
+	}
+}
+
+# The CONTROL PPI gets right and must keep getting right: a delimiter with no
+# leading whitespace.
+{
+	my $src       = "print <<~EOF\n  some data\n  EOF\n";
+	my $doc       = PPI::Document->new( \$src );
+	my ($heredoc) = @{ $doc->find('PPI::Token::HereDoc') };
+	is join( '', $heredoc->heredoc ), "some data\n",
+	  '<<~EOF strips the terminator line indentation (control)';
+}
+
+# The second face of the same bug: serialize() rebuilds each body line as
+# `indentation . line`, so the over-count is ADDED and the document grows.
+TODO: {
+	local $TODO =
+		'PCL §30: An indented here-doc\'s INDENTATION is ^(\s*) of'
+	  . ' the whole terminator line, so a delimiter that begins with whitespace'
+	  . ' (or is empty) over-counts';
+	my $src = "print <<~' EOF'\n  some data\n   EOF\n";
+	my $doc = PPI::Document->new( \$src );
+	is $doc->serialize, $src,
+	  "a <<~' EOF' document round-trips through serialize";
+}
+
+# ── Bug 31: `sub _ { … }` — the NAME `_` after `sub` is lexed as Token::Magic,
+#            so no Statement::Sub is built and the NEXT statement is swallowed ─
+#
+# `_` is an ordinary subroutine name; it keeps its magic meaning (the stat
+# buffer) only as the operand of a filetest, stat or lstat.  PPI classifies it
+# as Token::Magic everywhere, and PPI::Lexer's Statement::Sub rule needs a
+# Token::Word there, so `sub _ { "x" } print 1;` becomes ONE plain
+# PPI::Statement spanning both halves.
+TODO: {
+	local $TODO =
+		'PCL §31: sub _ { … } — the NAME _ after sub is lexed as'
+	  . ' Token::Magic, so no Statement::Sub is built and the FOLLOWING'
+	  . ' statement is swallowed';
+	test_document 'sub _ { "x" } print 1;', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           _
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "x"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Number                         1
+		    Token::Structure                      ;
+	};
+}
+
+# The forward declaration is no Statement::Sub either, though nothing after it
+# is swallowed.
+TODO: {
+	local $TODO = 'PCL §31: sub _; — the NAME _ after sub is lexed as'
+	  . ' Token::Magic, so no Statement::Sub is built';
+	test_document 'sub _; print 1;', q{
+		Statement::Sub
+		    Token::Word           sub
+		    Token::Word               _
+		    Token::Structure          ;
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+}
+
+# The CONTROL: a QUALIFIED name with the same last segment lexes correctly, so
+# the trigger really is the bare `_`.
+test_document 'sub main::_ { "x" } print 1;', q{
+	Statement::Sub
+	    Token::Word                       sub
+	    Token::Word                           main::_
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "x"
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       print
+	    Token::Number                         1
+	    Token::Structure                      ;
+};
+
+# ---------------------------------------------------------------------------
+# 32.  `$)` under the `signatures` feature  (ppi-upstream-bugs.md 32)
+#
+# Once the feature is on, PPI decides `$` + `)` from FILE-REGION state rather
+# than from "the tokenizer is inside a signature", so the magic variable `$)`
+# is split EVERYWHERE -- and the stray `)` reaches the lexer, which uses it to
+# close a structure.  `$(` is not affected, and without the pragma `$)` is a
+# single Magic token.
+TODO: {
+	local $TODO = 'PCL §32: $) is tokenized as Symbol:$ + Structure:) ANYWHERE'
+	  . ' once the signatures feature is on';
+	test_document q{
+		use v5.36;
+		my $e = $);
+	}, q{
+		Statement::Include
+		    Token::Word                 use
+		    Token::Number::Version          v5.36
+		    Token::Structure                ;
+		Statement::Variable
+		    Token::Word                 my
+		    Token::Symbol                   $e
+		    Token::Operator                 =
+		    Token::Magic                    $)
+		    Token::Structure                ;
+	};
+}
+
+# The structural damage: the stray `)` closes blocks that are not closed.
+TODO: {
+	local $TODO = 'PCL §32: $) is tokenized as Symbol:$ + Structure:) ANYWHERE'
+	  . ' once the signatures feature is on';
+	test_document q{
+		use v5.36;
+		sub f {
+		  if (1) {
+		    my $x = $)
+		  }
+		  return 1;
+		}
+	}, q{
+		Statement::Include
+		    Token::Word                            use
+		    Token::Number::Version                     v5.36
+		    Token::Structure                           ;
+		Statement::Sub
+		    Token::Word                            sub
+		    Token::Word                                f
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement::Compound
+		            Token::Word                            if
+		            Structure::Condition
+		                Token::Structure                       (
+		                Statement::Expression
+		                    Token::Number                          1
+		                Token::Structure                       )
+		            Structure::Block
+		                Token::Structure                       {
+		                Statement::Variable
+		                    Token::Word                            my
+		                    Token::Symbol                              $x
+		                    Token::Operator                            =
+		                    Token::Magic                               $)
+		                Token::Structure                       }
+		        Statement::Break
+		            Token::Word                            return
+		            Token::Number                              1
+		            Token::Structure                           ;
+		        Token::Structure                       }
+	};
+}
+
+# The CONTROL: `$(` takes the correct branch in the same document.
+test_document q{
+	use v5.36;
+	my $g = $(;
+}, q{
+	Statement::Include
+	    Token::Word                 use
+	    Token::Number::Version          v5.36
+	    Token::Structure                ;
+	Statement::Variable
+	    Token::Word                 my
+	    Token::Symbol                   $g
+	    Token::Operator                 =
+	    Token::Magic                    $(
+	    Token::Structure                ;
+};
+
+# §33 -- a `*` right after a compound statement's block is lexed as an
+# OPERATOR when the block's last statement ends in a variable or a subscript
+# (`{ $h; }` as much as `{ $h{$_}; }`), although the `}` ends the statement and
+# the `*` starts a glob assignment.
+TODO: {
+	local $TODO =
+		'PCL §33: A * right after a BLOCK\'s } is lexed as'
+	  . ' MULTIPLICATION when the block\'s last statement ends in a variable or'
+	  . ' a subscript';
+	test_document q{
+		for (1) { $h{$_}; }
+		*{"main::x"} = sub { 7 };
+	}, q{
+		Statement::Compound
+		    Token::Word                            for
+		    Structure::List
+		        Token::Structure                       (
+		        Statement
+		            Token::Number                          1
+		        Token::Structure                       )
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Symbol                          $h
+		            Structure::Subscript
+		                Token::Structure                       {
+		                Statement::Expression
+		                    Token::Magic                           $_
+		                Token::Structure                       }
+		            Token::Structure                           ;
+		        Token::Structure                       }
+		Statement
+		    Token::Cast                            *
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Quote::Double                   "main::x"
+		        Token::Structure                       }
+		    Token::Operator                            =
+		    Token::Word                                sub
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Number                          7
+		        Token::Structure                       }
+		    Token::Structure                           ;
+	};
+}
+
+# §34 -- after a Float / Exp / Hex number, `-N` is taken as a negative NUMBER
+# although the previous token ends a term (the integer tokenizer gets it right:
+# `2-0.5` has its Operator).  perl: `1.5-0.5` is 1, `1e3-1` is 999.
+TODO: {
+	local $TODO = 'PCL §34: After a FLOAT / EXP / HEX / OCTAL / BINARY number,'
+	  . ' -N is lexed as a NEGATIVE NUMBER';
+	test_statement '1.5-0.5;', q{
+		Token::Number::Float  1.5
+		Token::Operator           -
+		Token::Number::Float      0.5
+		Token::Structure          ;
+	};
+	test_statement '1e3-1;', q{
+		Token::Number::Exp  1e3
+		Token::Operator         -
+		Token::Number           1
+		Token::Structure        ;
+	};
+}
+
+# §35 -- a filetest right after a `BEGIN { … }` block is split into Operator(-)
+# + Word, although the block's `}` ends the statement and `-e` starts a new
+# one.  perl: `BEGIN { 1 } -e _; print "x\n"` prints x.
+TODO: {
+	local $TODO = 'PCL §35: A filetest right after a BEGIN { … } block on the'
+	  . ' same line is split into - + WORD';
+	test_document 'BEGIN { 1 } -e _; print "x\n";', q{
+		Statement::Scheduled
+		    Token::Word                BEGIN
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Operator            -e
+		    Token::Magic                   _
+		    Token::Structure               ;
+		Statement
+		    Token::Word                print
+		    Token::Quote::Double           "x\n"
+		    Token::Structure               ;
+	};
+}
+
+# §36 -- the `[1]` of a braced element `${a}[1]` is lexed as an anonymous-array
+# Constructor, while `${h}{k}` gets a Subscript.  perl: `@a = (1, 2, 3);
+# print ${a}[1]` prints 2.
+TODO: {
+	local $TODO = 'PCL §36: The [i] of a braced element ${name}[i] is lexed as'
+	  . ' an anonymous-array CONSTRUCTOR';
+	test_document '@a = (1, 2, 3); print ${a}[1];', q{
+		Statement
+		    Token::Symbol                  @a
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  1
+		            Token::Operator                ,
+		            Token::Number                  2
+		            Token::Operator                ,
+		            Token::Number                  3
+		        Token::Structure               )
+		    Token::Structure                   ;
+		Statement
+		    Token::Word                    print
+		    Token::Cast                        $
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Word                    a
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+}
+
+# §37 -- `print({$fh} LIST)`: PPI splits the parens' content into a compound
+# statement holding the block plus a second statement (print, say), or makes the
+# block an anonymous-hash Constructor followed directly by a term (printf).
+# perl: `my $fh = \*STDOUT; print({$fh} "a", "b")` prints ab.
+TODO: {
+	local $TODO =
+		'PCL §37: print({$fh} LIST) -- the parenthesised block'
+	  . ' filehandle -- is split into two statements, or its block is a'
+	  . ' CONSTRUCTOR';
+	test_statement 'print({$fh} "a", "b");', q{
+		Token::Word                    print
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $fh
+		            Token::Structure               }
+		        Token::Quote::Double           "a"
+		        Token::Operator                ,
+		        Token::Quote::Double           "b"
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+	test_statement 'printf({$fh} "%s", 1);', q{
+		Token::Word                    printf
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $fh
+		            Token::Structure               }
+		        Token::Quote::Double           "%s"
+		        Token::Operator                ,
+		        Token::Number                  1
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+}
+
+# §38 -- a statement that begins with `*$name` after a bare block whose last
+# statement ends in a variable or a subscript, as in §33: the `*` is lexed as
+# the multiplication Operator.
+# perl: `{ $c = $b; } *$o->{A} = 7;` stores into the glob's hash.
+TODO: {
+	local $TODO = 'PCL §38: A statement that begins with *$name after a bare'
+	  . ' block is lexed with a multiplication OPERATOR';
+	test_document q{
+		{ $c = $b; }
+		*$o->{A} = 1;
+	}, q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Symbol                  $c
+		            Token::Operator                    =
+		            Token::Symbol                      $b
+		            Token::Structure                   ;
+		        Token::Structure               }
+		Statement
+		    Token::Cast                    *
+		    Token::Symbol                      $o
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    A
+		        Token::Structure               }
+		    Token::Operator                    =
+		    Token::Number                      1
+		    Token::Structure                   ;
+	};
+}
+
+# §38, the code-sigil twin: `{ 1 while $x; } &$cb(7);` -- perl calls $cb.
+TODO: {
+	local $TODO = 'PCL §38: A statement that begins with *$name after a bare'
+	  . ' block is lexed with a multiplication OPERATOR';
+	test_document q{
+		{ 1 while $x; }
+		&$cb(7);
+	}, q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Number                  1
+		            Token::Word                        while
+		            Token::Symbol                      $x
+		            Token::Structure                   ;
+		        Token::Structure               }
+		Statement
+		    Token::Cast                    &
+		    Token::Symbol                      $cb
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  7
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+}
