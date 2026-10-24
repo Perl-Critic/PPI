@@ -12,6 +12,7 @@ Revision history for Perl extension PPI
 	  instead of as comparisons that can swallow the next statements
 	- fix misparse of / after a statement block as a division, as in
 	  { 1 } /x/ and grep { 1 } /x/ (GH#67)
+	- fix misparse of * after a term as a glob, as in length($k)*length($k)
 
 1.296   2026-12-19 17:53:15Z
 	- fix misparse of - after a module version as a subtraction, as in

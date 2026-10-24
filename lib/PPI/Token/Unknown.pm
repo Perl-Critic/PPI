@@ -59,9 +59,10 @@ sub __TOKENIZER__on_char {
 		}
 
 		if ( $char =~ /[\w:]/ ) {
-			# Symbol (unless the thing before it is a number
+			# A glob, unless a term ends before the *, which then multiplies,
+			# as in length($k)*length($k)
 			my ( $prev ) = $t->_previous_significant_tokens(1);
-			if ( not $prev or not $prev->isa('PPI::Token::Number') ) {
+			if ( not $self->_after_term( $t, $prev ) ) {
 				$t->{class} = $t->{token}->set_class( 'Symbol' );
 				return 1;
 			}
@@ -332,6 +333,38 @@ sub __TOKENIZER__on_char {
 
 	# erm...
 	PPI::Exception->throw('Unknown value in PPI::Token::Unknown token');
+}
+
+# Tell whether $prev ends a term. A * after a term is an operator.
+#
+# Two kinds of $prev don't count here, because a glob can follow them:
+#
+#   a block's }           sub f {} *foo = \&bar
+#   a scalar filehandle   print $fh *STDOUT
+sub _after_term {
+	my ( $self, $t, $prev ) = @_;
+	return '' if not $prev;
+	return '' if $t->_after_statement_block;
+	return '' if $self->_is_scalar_filehandle( $t, $prev );
+	return $t->_opcontext eq 'operator';
+}
+
+# Tell whether $prev is the filehandle in a call like print $fh *STDOUT,
+# where the * starts a glob. perl decides that by the whitespace:
+#
+#   print $fh *STDOUT               whitespace only before the *: a glob
+#   print $fh * 2 and print $fh*2   multiplications
+my %FILEHANDLE_LISTOP = map +( $_ => 1 ), qw( print printf say exec system );
+
+sub _is_scalar_filehandle {
+	my ( $self, $t, $prev ) = @_;
+	return '' if not $prev->isa('PPI::Token::Symbol');
+	return '' if $prev->content !~ /^\$/;
+	my $last = $t->_last_token;
+	return '' if not $last or not $last->isa('PPI::Token::Whitespace');
+	my ( undef, $op ) = $t->_previous_significant_tokens(2);
+	return '' if not $op or not $op->isa('PPI::Token::Word');
+	return $FILEHANDLE_LISTOP{ $op->content };
 }
 
 sub _is_cast_or_op {

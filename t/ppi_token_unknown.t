@@ -652,7 +652,6 @@ AFTER_A_TERM: {
 	);
 	my @times_length_k = ( 'PPI::Token::Operator' => '*', @length_k );
 
-	$TODO = '* after a term is read as a glob';
 	test_statement 'length($k)*length($k)' => [ @length_k, @times_length_k ];
 	test_statement '$x[0]*length($k)' => [
 		'PPI::Token::Symbol'         => '$x',
@@ -698,7 +697,6 @@ AFTER_A_TERM: {
 		'PPI::Token::Structure' => '}',
 		@times_length_k,
 	];
-	undef $TODO;
 	test_statement '1.5*length($k)' => [
 		'PPI::Token::Number::Float' => '1.5',
 		@times_length_k,
