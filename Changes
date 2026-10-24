@@ -1,6 +1,8 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- fix misparse of - after a term as a negative number, as in
+	  length($x)-1 or 1.5-2 (GH#43)
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where

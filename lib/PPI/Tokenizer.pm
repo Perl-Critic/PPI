@@ -791,6 +791,8 @@ my %OBVIOUS_CONTENT = (
 	'[' => 'operand',
 	';' => 'operand',
 	'}' => 'operator',
+	')' => 'operator',
+	']' => 'operator',
 );
 
 
@@ -807,6 +809,9 @@ sub _opcontext {
 
 	# Map the obvious cases
 	return $OBVIOUS_CLASS{$c0}   if defined $OBVIOUS_CLASS{$c0};
+	# Expect an operator after any number. %OBVIOUS_CLASS only knows the
+	# plain Number class, not Float, Hex and the other subclasses.
+	return 'operator' if $p0->isa('PPI::Token::Number');
 	return $OBVIOUS_CONTENT{$p0} if defined $OBVIOUS_CONTENT{$p0};
 
 	# Most of the time after an operator, we are an operand

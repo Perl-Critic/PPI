@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3092 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3096 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
@@ -702,7 +702,8 @@ OPERATORS_PLUS_MINUS: {
     my @operands = (
          '1',   '2',
          '1',  '(2)',
-        '(1)', '(2)'
+        '(1)', '(2)',
+        '(1)',  '2'
     );
 
     for my $op (qw/- +/) {
@@ -716,33 +717,11 @@ OPERATORS_PLUS_MINUS: {
             is( $ops->[0]->content(), $op, "operator $op text matches" );
         }
     }
-
-    # Add "'(1)', '2'" into operands once TODO is resolved.
-    {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '+';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
-
-    TODO: {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '-';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        local $TODO = "(1)-2 not parsed correctly";
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
 }
 
 MINUS_AFTER_TERM: {
 	# A closing ) or ] ends a term, and so does a number of any kind, so perl
 	# reads the - after it as the subtraction operator.
-	local $TODO = "a - after: ), ], a float or a non-decimal number "
-	  . "is read as a negative number";
 	significant_tokens_are '$x[1]-2',
 	  [
 		Symbol    => '$x',
