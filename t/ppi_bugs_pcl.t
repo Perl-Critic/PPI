@@ -630,20 +630,16 @@ test_statement 'my $x = (1+2)-1;', q{
 #
 # 5.40 added `^^`.  PPI emits Operator('^') twice, which reads as two bitwise
 # XORs in a row, something perl rejects as a syntax error (`$a ^ ^ $b`).
-TODO: {
-	local $TODO =
-	  'PCL §16: perl 5.40\'s ^^ (logical XOR) is tokenized as two ^ operators';
-	test_statement 'my $r = $a ^^ $b;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $r
-		    Token::Operator           =
-		    Token::Symbol             $a
-		    Token::Operator           ^^
-		    Token::Symbol             $b
-		    Token::Structure          ;
-	};
-}
+test_statement 'my $r = $a ^^ $b;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $r
+	    Token::Operator           =
+	    Token::Symbol             $a
+	    Token::Operator           ^^
+	    Token::Symbol             $b
+	    Token::Structure          ;
+};
 
 # ── Bug 14: a SUBSCRIPT after a deref / a KV slice gets the wrong structure ───
 #

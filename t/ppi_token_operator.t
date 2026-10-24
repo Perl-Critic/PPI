@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3155 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3163 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -769,17 +769,14 @@ OPERATORS_PLUS_MINUS: {
 LOGICAL_XOR: {
     # perl 5.40: $a ^^ $b is the logical exclusive or (its assigning form ^^=
     # came in perl 5.42)
-    TODO: {
-        local $TODO = "^^ is lexed as two ^ operators";
-        test_statement 'my $r = $a ^^ $b;', q{
-            Statement::Variable
-                Token::Word           my
-                Token::Symbol             $r
-                Token::Operator           =
-                Token::Symbol             $a
-                Token::Operator           ^^
-                Token::Symbol             $b
-                Token::Structure          ;
-        };
-    }
+    test_statement 'my $r = $a ^^ $b;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $a
+            Token::Operator           ^^
+            Token::Symbol             $b
+            Token::Structure          ;
+    };
 }
