@@ -4,9 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 39 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 40 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
+use PPI::Test::Tree qw( test_statement );
 use Helper 'safe_new';
 
 
@@ -44,5 +45,25 @@ END_PERL
 			split /\s+/, $comments->[$token->line_number - 1], 4;
 		isa_ok( $token, "PPI::Token::$class" );
 		is( $token->symbol, $name, $remk || "The symbol is $name" );
+	}
+}
+
+PUNCTUATION_ARRAY: {
+	# Every punctuation variable name is an array name too: perl -e
+	# '@? = (1,2); print scalar(@?)' prints 2.
+	TODO: {
+		local $TODO = '@? is lexed as a Cast and an Operator';
+		test_statement '@? = (1,2);', q{
+			Token::Magic               @?
+			Token::Operator                =
+			Structure::List
+			    Token::Structure           (
+			    Statement::Expression
+			        Token::Number              1
+			        Token::Operator            ,
+			        Token::Number              2
+			    Token::Structure           )
+			Token::Structure               ;
+		};
 	}
 }
