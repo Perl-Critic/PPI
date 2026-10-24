@@ -1392,39 +1392,31 @@ TODO: {
 # `$_ . 2` (perl -MO=Deparse gives `$_ . '2'`).  PPI leaves NO operator in the
 # stream at all, so a consumer sees two juxtaposed terms.  A space or a
 # non-digit on the right fixes it — the bug needs the digit adjacent.
-TODO: {
-	local $TODO = 'PCL §28: $x.2 — a . followed by a digit after a term is'
-	  . ' lexed as a Number::Float, so the concatenation OPERATOR disappears';
-	test_statement 'my $x = $_.2;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $x
-		    Token::Operator           =
-		    Token::Magic              $_
-		    Token::Operator           .
-		    Token::Number             2
-		    Token::Structure          ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §28: $x.2 — a . followed by a digit after a term is'
-	  . ' lexed as a Number::Float, so the concatenation OPERATOR disappears';
-	test_statement 'my $z = $y[1].3;', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $z
-		    Token::Operator                    =
-		    Token::Symbol                      $y
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  1
-		        Token::Structure               ]
-		    Token::Operator                    .
-		    Token::Number                      3
-		    Token::Structure                   ;
-	};
-}
+test_statement 'my $x = $_.2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Magic              $_
+	    Token::Operator           .
+	    Token::Number             2
+	    Token::Structure          ;
+};
+test_statement 'my $z = $y[1].3;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $z
+	    Token::Operator                    =
+	    Token::Symbol                      $y
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  1
+	        Token::Structure               ]
+	    Token::Operator                    .
+	    Token::Number                      3
+	    Token::Structure                   ;
+};
 
 # The spaced spelling proves the intent: the SAME source with one blank added
 # lexes the way perl reads both of them.
