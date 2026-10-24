@@ -970,23 +970,19 @@ TODO: {
 # starts an argument with it has a binary operator with no left operand.  (PPI
 # makes this term-or-not decision for `x` and for `/PATTERN/`, though not
 # everywhere correctly: see bugs 8 and 16.)
-TODO: {
-	local $TODO =
-	  'PCL §21: A term-initial ~~ is lexed as the smart-match operator';
-	test_statement 'is(~~$y, 3);', q{
-		Token::Word                is
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Operator            ~
-		        Token::Operator            ~
-		        Token::Symbol              $y
-		        Token::Operator            ,
-		        Token::Number              3
-		    Token::Structure           )
-		Token::Structure               ;
-	};
-}
+test_statement 'is(~~$y, 3);', q{
+	Token::Word                is
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Operator            ~
+	        Token::Operator            ~
+	        Token::Symbol              $y
+	        Token::Operator            ,
+	        Token::Number              3
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
 # ── Bug 21: a filetest after a SCALAR filehandle is split into `-` + WORD ────
 # `print FILEHANDLE LIST` takes a bareword, a scalar or a block as the handle,
