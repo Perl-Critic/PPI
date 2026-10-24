@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3172 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3176 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -845,6 +845,48 @@ TERM_INITIAL_COMPLEMENTS: {
             Token::Symbol             $o
             Token::Operator           ->
             Token::Word               name
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+
+    # After a builtin that takes an operand, a term is expected too
+    # (print ~~$y numifies $y); after one that takes none (time,
+    # wantarray) the ~~ is the smart match.
+    TODO: {
+        local $TODO = '~~ after a builtin list operator is lexed as a smart match';
+        test_statement 'print ~~$y;', q{
+            Token::Word       print
+            Token::Operator       ~
+            Token::Operator       ~
+            Token::Symbol         $y
+            Token::Structure      ;
+        };
+        test_statement 'return ~~@a;', q{
+            Statement::Break
+                Token::Word           return
+                Token::Operator           ~
+                Token::Operator           ~
+                Token::Symbol             @a
+                Token::Structure          ;
+        };
+    }
+    test_statement 'my $r = time ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Word               time
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+    test_statement 'my $r = wantarray ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Word               wantarray
             Token::Operator           ~~
             Token::Symbol             @a
             Token::Structure          ;
