@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3176 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3177 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -937,4 +937,16 @@ DOT_DIGIT_AFTER_A_TERM: {
             Token::Number::Float          .5
             Token::Structure              ;
     };
+
+    # A scalar filehandle is not a term: perl -e 'print $fh .5' writes 0.5
+    # to $fh (space before the ., none after it), as print $fh %h does.
+    TODO: {
+        local $TODO = '.digit after a print filehandle is lexed as concatenation';
+        test_statement 'print $fh .5;', q{
+            Token::Word           print
+            Token::Symbol             $fh
+            Token::Number::Float      .5
+            Token::Structure          ;
+        };
+    }
 }
