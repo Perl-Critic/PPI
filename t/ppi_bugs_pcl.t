@@ -70,17 +70,14 @@ TODO: {
 # Perl 5.22+ accepts hex floating-point literals; 0x1.8p+1 == 3.0 is ONE number.
 # PPI splits it into  Number::Hex '0x1' + Number::Float '.8' + Word 'p' +
 # Operator '+' + Number '1'.
-TODO: {
-	local $TODO = 'PCL §2: C99 hex-float literal 0x1.8p+1 split into 5 tokens';
-	test_statement 'my $n = 0x1.8p+1;', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Symbol                 $n
-		    Token::Operator               =
-		    Token::Number::Float          0x1.8p+1
-		    Token::Structure              ;
-	};
-}
+test_statement 'my $n = 0x1.8p+1;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 $n
+	    Token::Operator               =
+	    Token::Number::Float          0x1.8p+1
+	    Token::Structure              ;
+};
 
 # ── Bug 3: 7%-3 mis-tokenized as the magic hash %- (modulo operator lost) ──────
 #

@@ -218,29 +218,26 @@ HEX_FLOAT: {
 	# perl 5.22+ hexadecimal floating point: perl -e 'print 0x1.8p+1'
 	# prints 3.  The binary exponent (p) is required; without it, 0x1.8
 	# is 0x1 concatenated with 8.
-	TODO: {
-		local $TODO = 'a hexadecimal float is split into several tokens';
-		test_statement '0x1.8p+1', q{
-			Token::Number::Float  0x1.8p+1
-		};
-		is hex_float_literal('0x1.8p+1'), 3, "literal('0x1.8p+1') is 3";
-		test_statement '0x.8p1', q{
-			Token::Number::Float  0x.8p1
-		};
-		is hex_float_literal('0x.8p1'), 1, "literal('0x.8p1') is 1";
-		test_statement '0x1p-3', q{
-			Token::Number::Float  0x1p-3
-		};
-		is hex_float_literal('0x1p-3'), 0.125, "literal('0x1p-3') is 0.125";
-		test_statement '0x1_0.8p0', q{
-			Token::Number::Float  0x1_0.8p0
-		};
-		is hex_float_literal('0x1_0.8p0'), 16.5, "literal('0x1_0.8p0') is 16.5";
-		test_statement '0X1P2', q{
-			Token::Number::Float  0X1P2
-		};
-		is hex_float_literal('0X1P2'), 4, "literal('0X1P2') is 4";
-	}
+	test_statement '0x1.8p+1', q{
+		Token::Number::Float  0x1.8p+1
+	};
+	is hex_float_literal('0x1.8p+1'), 3, "literal('0x1.8p+1') is 3";
+	test_statement '0x.8p1', q{
+		Token::Number::Float  0x.8p1
+	};
+	is hex_float_literal('0x.8p1'), 1, "literal('0x.8p1') is 1";
+	test_statement '0x1p-3', q{
+		Token::Number::Float  0x1p-3
+	};
+	is hex_float_literal('0x1p-3'), 0.125, "literal('0x1p-3') is 0.125";
+	test_statement '0x1_0.8p0', q{
+		Token::Number::Float  0x1_0.8p0
+	};
+	is hex_float_literal('0x1_0.8p0'), 16.5, "literal('0x1_0.8p0') is 16.5";
+	test_statement '0X1P2', q{
+		Token::Number::Float  0X1P2
+	};
+	is hex_float_literal('0X1P2'), 4, "literal('0X1P2') is 4";
 	test_statement '0x1.8', q{
 		Token::Number::Hex  0x1
 		Token::Operator         .
