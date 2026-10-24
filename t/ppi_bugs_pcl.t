@@ -1155,22 +1155,18 @@ TODO: {
 # `$`, `{` or an identifier, so `Cast + Operator` is a parse of no legal program
 # at all.  perl accepts @? @! @. @/ @~ @^ @& @% @= @< @> (probed on 5.28 to
 # 5.42).
-TODO: {
-	local $TODO =
-	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
-	test_statement '@? = (1,2);', q{
-		Token::Magic               @?
-		Token::Operator                =
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Number              1
-		        Token::Operator            ,
-		        Token::Number              2
-		    Token::Structure           )
-		Token::Structure               ;
-	};
-}
+test_statement '@? = (1,2);', q{
+	Token::Magic               @?
+	Token::Operator                =
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Number              1
+	        Token::Operator            ,
+	        Token::Number              2
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
 # The documented siblings prove the intent — @- and @+ ARE single Magic tokens,
 # so the name rule is an enumeration where perl has a character class.

@@ -51,19 +51,16 @@ END_PERL
 PUNCTUATION_ARRAY: {
 	# Every punctuation variable name is an array name too: perl -e
 	# '@? = (1,2); print scalar(@?)' prints 2.
-	TODO: {
-		local $TODO = '@? is lexed as a Cast and an Operator';
-		test_statement '@? = (1,2);', q{
-			Token::Magic               @?
-			Token::Operator                =
-			Structure::List
-			    Token::Structure           (
-			    Statement::Expression
-			        Token::Number              1
-			        Token::Operator            ,
-			        Token::Number              2
-			    Token::Structure           )
-			Token::Structure               ;
-		};
-	}
+	test_statement '@? = (1,2);', q{
+		Token::Magic               @?
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Number              1
+		        Token::Operator            ,
+		        Token::Number              2
+		    Token::Structure           )
+		Token::Structure               ;
+	};
 }
