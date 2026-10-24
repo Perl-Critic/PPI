@@ -88,14 +88,11 @@ TODO: {
 # position.  In `7%-3` the `%` follows a term (7) so it is the modulo operator
 # and `-3` is its operand — exactly what PPI gives for the spaced form `7 % -3`.
 # PPI instead emits Magic `%-`, losing the `%` operator.
-TODO: {
-	local $TODO = 'PCL §4: 7%-3 tokenized as the magic hash %- (modulo lost)';
-	test_statement '7%-3', q{
-		Token::Number    7
-		Token::Operator      %
-		Token::Number        -3
-	};
-}
+test_statement '7%-3', q{
+	Token::Number    7
+	Token::Operator      %
+	Token::Number        -3
+};
 
 # ── Bug 4: for ${*$f} (LIST) {} — LEXER DIES ("Illegal state in 'for' …") ──────
 #
@@ -462,28 +459,24 @@ TODO: {
 # left (`2*length($k)`) or a single space (`) * length`) it is correct, which is
 # what makes this easy to miss.  A consumer sees `Word List Symbol List` and has
 # no way back: the multiplication is gone.
-TODO: {
-	local $TODO = 'PCL §12: )*name — a * after a term is lexed as a GLOB, not'
-	  . ' multiplication';
-	test_statement '$s += length($k)*length($k);', q{
-		Token::Symbol              $s
-		Token::Operator                +=
-		Token::Word                    length
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Symbol              $k
-		    Token::Structure           )
-		Token::Operator                *
-		Token::Word                    length
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Symbol              $k
-		    Token::Structure           )
-		Token::Structure               ;
-	};
-}
+test_statement '$s += length($k)*length($k);', q{
+	Token::Symbol              $s
+	Token::Operator                +=
+	Token::Word                    length
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Symbol              $k
+	    Token::Structure           )
+	Token::Operator                *
+	Token::Word                    length
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Symbol              $k
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
 # ── Bug 10: parsing depends on $/ — a trailing __END__ gains a newline ────────
 #
