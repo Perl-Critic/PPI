@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3080 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3154 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -691,10 +691,20 @@ OPERATOR_FAT_COMMA: {
 }
 
 OPERATORS_PLUS_MINUS: {
+    # A closing ) or ] ends a term, and so does a number of any kind, so
+    # the - after it is the subtraction operator, not part of a number.
     my @operands = (
-         '1',   '2',
-         '1',  '(2)',
-        '(1)', '(2)'
+         '1',     '2',
+         '1',    '(2)',
+        '(1)',   '(2)',
+        '(1)',    '2',
+        '(1)',   'length',
+        '$x[1]', '2',
+        '1.5',   '2',
+        '1e3',   '2',
+        '0x10',  '2',
+        '010',   '2',
+        '0b1',   '2',
     );
 
     for my $op (qw/- +/) {
@@ -709,73 +719,49 @@ OPERATORS_PLUS_MINUS: {
         }
     }
 
-    # Add "'(1)', '2'" into operands once TODO is resolved.
-    {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '+';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
-
-    TODO: {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '-';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        local $TODO = "(1)-2 not parsed correctly";
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
-
-    # A closing ] ends a term as a closing ) does, and so does a number of
-    # any kind, so the - after it is the subtraction operator.
-    TODO: {
-        local $TODO = "a - after ], a float or a non-decimal number is lexed as a negative number";
-        test_statement '$x[1]-2', q{
-            Token::Symbol              $x
-            Structure::Subscript
-                Token::Structure           [
-                Statement::Expression
-                    Token::Number              1
-                Token::Structure           ]
-            Token::Operator                -
-            Token::Number                  2
-        };
-        test_statement '1.5-2', q{
-            Token::Number::Float  1.5
-            Token::Operator           -
-            Token::Number             2
-        };
-        test_statement '1e3-2', q{
-            Token::Number::Exp  1e3
-            Token::Operator         -
-            Token::Number           2
-        };
-        test_statement '0x10-2', q{
-            Token::Number::Hex  0x10
-            Token::Operator         -
-            Token::Number           2
-        };
-        test_statement '010-2', q{
-            Token::Number::Octal  010
-            Token::Operator           -
-            Token::Number             2
-        };
-        test_statement '0b1-2', q{
-            Token::Number::Binary  0b1
-            Token::Operator            -
-            Token::Number              2
-        };
-        test_statement '(1)-length', q{
-            Structure::List
-                Token::Structure           (
-                Statement::Expression
-                    Token::Number              1
-                Token::Structure           )
-            Token::Operator                -
-            Token::Word                    length
-        };
-    }
+    # The full trees of the subtractions that were lexed as negative numbers.
+    test_statement '$x[1]-2', q{
+        Token::Symbol              $x
+        Structure::Subscript
+            Token::Structure           [
+            Statement::Expression
+                Token::Number              1
+            Token::Structure           ]
+        Token::Operator                -
+        Token::Number                  2
+    };
+    test_statement '1.5-2', q{
+        Token::Number::Float  1.5
+        Token::Operator           -
+        Token::Number             2
+    };
+    test_statement '1e3-2', q{
+        Token::Number::Exp  1e3
+        Token::Operator         -
+        Token::Number           2
+    };
+    test_statement '0x10-2', q{
+        Token::Number::Hex  0x10
+        Token::Operator         -
+        Token::Number           2
+    };
+    test_statement '010-2', q{
+        Token::Number::Octal  010
+        Token::Operator           -
+        Token::Number             2
+    };
+    test_statement '0b1-2', q{
+        Token::Number::Binary  0b1
+        Token::Operator            -
+        Token::Number              2
+    };
+    test_statement '(1)-length', q{
+        Structure::List
+            Token::Structure           (
+            Statement::Expression
+                Token::Number              1
+            Token::Structure           )
+        Token::Operator                -
+        Token::Word                    length
+    };
 }
