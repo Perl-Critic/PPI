@@ -940,13 +940,10 @@ DOT_DIGIT_AFTER_A_TERM: {
 
     # A scalar filehandle is not a term: perl -e 'print $fh .5' writes 0.5
     # to $fh (space before the ., none after it), as print $fh %h does.
-    TODO: {
-        local $TODO = '.digit after a print filehandle is lexed as concatenation';
-        test_statement 'print $fh .5;', q{
-            Token::Word           print
-            Token::Symbol             $fh
-            Token::Number::Float      .5
-            Token::Structure          ;
-        };
-    }
+    test_statement 'print $fh .5;', q{
+        Token::Word           print
+        Token::Symbol             $fh
+        Token::Number::Float      .5
+        Token::Structure          ;
+    };
 }
