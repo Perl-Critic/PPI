@@ -62,37 +62,34 @@ NON_ASCII_NAMES: {
 	# Under `use utf8` a variable name may be any word characters, and the
 	# @ % * & sigils already take them.  The $ sigil must too: with
 	# use utf8, perl -e '$X = 1; print $X' (a fullwidth X) prints 1.
-	TODO: {
-		local $TODO = 'a $ scalar with a non-ASCII name is lexed as a Cast and a Word';
-		test_statement "\$\x{ff38} = 1;", q{
-			Token::Symbol:    "\$\x{ff38}"
-			Token::Operator       =
-			Token::Number         1
-			Token::Structure      ;
-		};
-		test_statement "\$\x{ff38}\{a} = 1;", q{
-			Token::Symbol:             "\$\x{ff38}"
-			Structure::Subscript
-			    Token::Structure           {
-			    Statement::Expression
-			        Token::Word                a
-			    Token::Structure           }
-			Token::Operator                =
-			Token::Number                  1
-			Token::Structure               ;
-		};
-		test_statement "\$\x{ff38}\[0] = 1;", q{
-			Token::Symbol:             "\$\x{ff38}"
-			Structure::Subscript
-			    Token::Structure           [
-			    Statement::Expression
-			        Token::Number              0
-			    Token::Structure           ]
-			Token::Operator                =
-			Token::Number                  1
-			Token::Structure               ;
-		};
-	}
+	test_statement "\$\x{ff38} = 1;", q{
+		Token::Symbol:    "\$\x{ff38}"
+		Token::Operator       =
+		Token::Number         1
+		Token::Structure      ;
+	};
+	test_statement "\$\x{ff38}\{a} = 1;", q{
+		Token::Symbol:             "\$\x{ff38}"
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                a
+		    Token::Structure           }
+		Token::Operator                =
+		Token::Number                  1
+		Token::Structure               ;
+	};
+	test_statement "\$\x{ff38}\[0] = 1;", q{
+		Token::Symbol:             "\$\x{ff38}"
+		Structure::Subscript
+		    Token::Structure           [
+		    Statement::Expression
+		        Token::Number              0
+		    Token::Structure           ]
+		Token::Operator                =
+		Token::Number                  1
+		Token::Structure               ;
+	};
 	test_statement "\%\x{ff38} = ();", q{
 		Token::Symbol:        "%\x{ff38}"
 		Token::Operator           =

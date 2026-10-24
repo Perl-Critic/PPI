@@ -1038,24 +1038,20 @@ test_statement 'print STDERR -e $f;', q{
 # `*`, `%`, `&` and `@` siblings test /[\w:]/.  The name itself is fine — once
 # the token is classed Symbol, PPI::Token::Symbol consumes it with
 # m/\G([\w:\']+)/gc.
-TODO: {
-	local $TODO =
-	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
-	test_document qq{
-		use utf8;
-		\$\x{ff38} = 1;
-	}, q{
-		Statement::Include
-		    Token::Word           use
-		    Token::Word               utf8
-		    Token::Structure          ;
-		Statement
-		    Token::Symbol:        "\$\x{ff38}"
-		    Token::Operator           =
-		    Token::Number             1
-		    Token::Structure          ;
-	};
-}
+test_document qq{
+	use utf8;
+	\$\x{ff38} = 1;
+}, q{
+	Statement::Include
+	    Token::Word           use
+	    Token::Word               utf8
+	    Token::Structure          ;
+	Statement
+	    Token::Symbol:        "\$\x{ff38}"
+	    Token::Operator           =
+	    Token::Number             1
+	    Token::Structure          ;
+};
 
 # The same name under `%` lexes correctly — the inverse that shows the two
 # paths disagree about the same identifier.
@@ -1079,29 +1075,25 @@ test_document qq{
 # Second-order: because the lexer sees a bareword, the subscript that follows
 # is built as a BLOCK (and `[…]` as an anonymous-array constructor), so the
 # statement is not a subscripted variable at all.
-TODO: {
-	local $TODO =
-	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
-	test_document qq{
-		use utf8;
-		\$\x{ff38}{a} = 1;
-	}, q{
-		Statement::Include
-		    Token::Word                    use
-		    Token::Word                        utf8
-		    Token::Structure                   ;
-		Statement
-		    Token::Symbol:                 "\$\x{ff38}"
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    a
-		        Token::Structure               }
-		    Token::Operator                    =
-		    Token::Number                      1
-		    Token::Structure                   ;
-	};
-}
+test_document qq{
+	use utf8;
+	\$\x{ff38}{a} = 1;
+}, q{
+	Statement::Include
+	    Token::Word                    use
+	    Token::Word                        utf8
+	    Token::Structure                   ;
+	Statement
+	    Token::Symbol:                 "\$\x{ff38}"
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Operator                    =
+	    Token::Number                      1
+	    Token::Structure                   ;
+};
 
 # Same bug, worse consequence: a non-ASCII FOREACH loop variable makes the LEXER
 # fail the whole document ("Illegal state in 'foreach' compound statement"),
@@ -1109,35 +1101,31 @@ TODO: {
 # where it expects a Symbol.  `for (my $X=0;...)` and `while (my $X = ...)`
 # don't fail the document, though their variable is still a Cast and a Word.
 # PPI::Document->new returns undef, so no repair is possible.
-TODO: {
-	local $TODO =
-	  'PCL §23: A $ scalar with a NON-ASCII name is split into Cast + Word';
-	test_document qq{
-		use utf8;
-		for my \$\x{ff29} (1,2) { 1 }
-	}, q{
-		Statement::Include
-		    Token::Word                  use
-		    Token::Word                      utf8
-		    Token::Structure                 ;
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Word                      my
-		    Token::Symbol:                   "\$\x{ff29}"
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Number                1
-		            Token::Operator              ,
-		            Token::Number                2
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Number                1
-		        Token::Structure             }
-	};
-}
+test_document qq{
+	use utf8;
+	for my \$\x{ff29} (1,2) { 1 }
+}, q{
+	Statement::Include
+	    Token::Word                  use
+	    Token::Word                      utf8
+	    Token::Structure                 ;
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Word                      my
+	    Token::Symbol:                   "\$\x{ff29}"
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                1
+	            Token::Operator              ,
+	            Token::Number                2
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Number                1
+	        Token::Structure             }
+};
 
 # ── Bug 24: a PUNCTUATION-named array is split into Cast + Operator ───────────
 #
