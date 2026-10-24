@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3163 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3168 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -777,6 +777,79 @@ LOGICAL_XOR: {
             Token::Symbol             $a
             Token::Operator           ^^
             Token::Symbol             $b
+            Token::Structure          ;
+    };
+}
+
+TERM_INITIAL_COMPLEMENTS: {
+    # Where a term is expected, ~~ is two bitwise complements -- the
+    # "numify" idiom: perl -e '$y = "3"; print ~~$y' prints 3.  Where an
+    # operator is expected it is the smart match.
+    TODO: {
+        local $TODO = '~~ where a term is expected is lexed as a smart match';
+        test_statement 'is(~~$y, 3);', q{
+            Token::Word                is
+            Structure::List
+                Token::Structure           (
+                Statement::Expression
+                    Token::Operator            ~
+                    Token::Operator            ~
+                    Token::Symbol              $y
+                    Token::Operator            ,
+                    Token::Number              3
+                Token::Structure           )
+            Token::Structure               ;
+        };
+        test_statement 'my $v = $a[~~2];', q{
+            Statement::Variable
+                Token::Word                    my
+                Token::Symbol                      $v
+                Token::Operator                    =
+                Token::Symbol                      $a
+                Structure::Subscript
+                    Token::Structure               [
+                    Statement::Expression
+                        Token::Operator                ~
+                        Token::Operator                ~
+                        Token::Number                  2
+                    Token::Structure               ]
+                Token::Structure                   ;
+        };
+    }
+    test_statement 'my $r = $x ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $x
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+    test_statement 'my $r = (/X/ ~~ @a);', q{
+        Statement::Variable
+            Token::Word                       my
+            Token::Symbol                         $r
+            Token::Operator                       =
+            Structure::List
+                Token::Structure                  (
+                Statement::Expression
+                    Token::Regexp::Match              /X/
+                    Token::Operator                   ~~
+                    Token::Symbol                     @a
+                Token::Structure                  )
+            Token::Structure                      ;
+    };
+    test_statement 'my $r = $o->name ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $o
+            Token::Operator           ->
+            Token::Word               name
+            Token::Operator           ~~
+            Token::Symbol             @a
             Token::Structure          ;
     };
 }
