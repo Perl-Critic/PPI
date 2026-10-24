@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3168 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3172 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -848,5 +848,57 @@ TERM_INITIAL_COMPLEMENTS: {
             Token::Operator           ~~
             Token::Symbol             @a
             Token::Structure          ;
+    };
+}
+
+DOT_DIGIT_AFTER_A_TERM: {
+    # After a term, .2 is the concatenation operator and the number 2:
+    # perl -e '$_ = 1; print $_.2' prints 12.  Where a term is expected
+    # .5 is the number 0.5.
+    TODO: {
+        local $TODO = '.digit after a term is lexed as a Number::Float';
+        test_statement 'my $x = $_.2;', q{
+            Statement::Variable
+                Token::Word           my
+                Token::Symbol             $x
+                Token::Operator           =
+                Token::Magic              $_
+                Token::Operator           .
+                Token::Number             2
+                Token::Structure          ;
+        };
+        test_statement 'my $z = $y[$i].3;', q{
+            Statement::Variable
+                Token::Word                    my
+                Token::Symbol                      $z
+                Token::Operator                    =
+                Token::Symbol                      $y
+                Structure::Subscript
+                    Token::Structure               [
+                    Statement::Expression
+                        Token::Symbol                  $i
+                    Token::Structure               ]
+                Token::Operator                    .
+                Token::Number                      3
+                Token::Structure                   ;
+        };
+        test_statement 'my $s = "a".5;', q{
+            Statement::Variable
+                Token::Word               my
+                Token::Symbol                 $s
+                Token::Operator               =
+                Token::Quote::Double          "a"
+                Token::Operator               .
+                Token::Number                 5
+                Token::Structure              ;
+        };
+    }
+    test_statement 'my $x = .5;', q{
+        Statement::Variable
+            Token::Word               my
+            Token::Symbol                 $x
+            Token::Operator               =
+            Token::Number::Float          .5
+            Token::Structure              ;
     };
 }
