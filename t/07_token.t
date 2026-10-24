@@ -8,10 +8,11 @@ sub dies_on_incomplete_bx { $] >= 5.031002 }
 use if !(-e 'META.yml'), "Test::InDistDir";
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 594 + (warns_on_misplaced_underscore() ? 2 : 0 ) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 605 + (warns_on_misplaced_underscore() ? 2 : 0 ) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use File::Spec::Functions qw( catdir );
 use PPI ();
+use PPI::Test::Tree qw( test_statement );
 use PPI::Test::Run ();
 
 
@@ -211,6 +212,46 @@ HEX: {
 		is($token->content, $test->{parsed}, "correctly parsed everything expected");
                 is($token->literal, $test->{value}, "literal('$code') is $test->{value}");
 	}
+}
+
+HEX_FLOAT: {
+	# perl 5.22+ hexadecimal floating point: perl -e 'print 0x1.8p+1'
+	# prints 3.  The binary exponent (p) is required; without it, 0x1.8
+	# is 0x1 concatenated with 8.
+	TODO: {
+		local $TODO = 'a hexadecimal float is split into several tokens';
+		test_statement '0x1.8p+1', q{
+			Token::Number::Float  0x1.8p+1
+		};
+		is hex_float_literal('0x1.8p+1'), 3, "literal('0x1.8p+1') is 3";
+		test_statement '0x.8p1', q{
+			Token::Number::Float  0x.8p1
+		};
+		is hex_float_literal('0x.8p1'), 1, "literal('0x.8p1') is 1";
+		test_statement '0x1p-3', q{
+			Token::Number::Float  0x1p-3
+		};
+		is hex_float_literal('0x1p-3'), 0.125, "literal('0x1p-3') is 0.125";
+		test_statement '0x1_0.8p0', q{
+			Token::Number::Float  0x1_0.8p0
+		};
+		is hex_float_literal('0x1_0.8p0'), 16.5, "literal('0x1_0.8p0') is 16.5";
+		test_statement '0X1P2', q{
+			Token::Number::Float  0X1P2
+		};
+		is hex_float_literal('0X1P2'), 4, "literal('0X1P2') is 4";
+	}
+	test_statement '0x1.8', q{
+		Token::Number::Hex  0x1
+		Token::Operator         .
+		Token::Number           8
+	};
+}
+
+sub hex_float_literal {
+	my ($code) = @_;
+	my $token = PPI::Tokenizer->new( \$code )->get_token;
+	return $token->can('literal') ? $token->literal : undef;
 }
 
 OCTAL: {
