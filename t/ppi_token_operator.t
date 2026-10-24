@@ -853,24 +853,21 @@ TERM_INITIAL_COMPLEMENTS: {
     # After a builtin that takes an operand, a term is expected too
     # (print ~~$y numifies $y); after one that takes none (time,
     # wantarray) the ~~ is the smart match.
-    TODO: {
-        local $TODO = '~~ after a builtin list operator is lexed as a smart match';
-        test_statement 'print ~~$y;', q{
-            Token::Word       print
-            Token::Operator       ~
-            Token::Operator       ~
-            Token::Symbol         $y
-            Token::Structure      ;
-        };
-        test_statement 'return ~~@a;', q{
-            Statement::Break
-                Token::Word           return
-                Token::Operator           ~
-                Token::Operator           ~
-                Token::Symbol             @a
-                Token::Structure          ;
-        };
-    }
+    test_statement 'print ~~$y;', q{
+        Token::Word       print
+        Token::Operator       ~
+        Token::Operator       ~
+        Token::Symbol         $y
+        Token::Structure      ;
+    };
+    test_statement 'return ~~@a;', q{
+        Statement::Break
+            Token::Word           return
+            Token::Operator           ~
+            Token::Operator           ~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
     test_statement 'my $r = time ~~ @a;', q{
         Statement::Variable
             Token::Word           my
