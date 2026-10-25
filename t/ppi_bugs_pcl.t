@@ -1991,65 +1991,57 @@ TODO: {
 # statement ends in a variable or a subscript, as in §33: the `*` is lexed as
 # the multiplication Operator.
 # perl: `{ $c = $b; } *$o->{A} = 7;` stores into the glob's hash.
-TODO: {
-	local $TODO = 'PCL §38: A statement that begins with *$name after a bare'
-	  . ' block is lexed with a multiplication OPERATOR';
-	test_document q{
-		{ $c = $b; }
-		*$o->{A} = 1;
-	}, q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure               {
-		        Statement
-		            Token::Symbol                  $c
-		            Token::Operator                    =
-		            Token::Symbol                      $b
-		            Token::Structure                   ;
-		        Token::Structure               }
-		Statement
-		    Token::Cast                    *
-		    Token::Symbol                      $o
-		    Token::Operator                    ->
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    A
-		        Token::Structure               }
-		    Token::Operator                    =
-		    Token::Number                      1
-		    Token::Structure                   ;
-	};
-}
+test_document q{
+	{ $c = $b; }
+	*$o->{A} = 1;
+}, q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Symbol                  $c
+	            Token::Operator                    =
+	            Token::Symbol                      $b
+	            Token::Structure                   ;
+	        Token::Structure               }
+	Statement
+	    Token::Cast                    *
+	    Token::Symbol                      $o
+	    Token::Operator                    ->
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    A
+	        Token::Structure               }
+	    Token::Operator                    =
+	    Token::Number                      1
+	    Token::Structure                   ;
+};
 
 # §38, the code-sigil twin: `{ 1 while $x; } &$cb(7);` -- perl calls $cb.
-TODO: {
-	local $TODO = 'PCL §38: A statement that begins with *$name after a bare'
-	  . ' block is lexed with a multiplication OPERATOR';
-	test_document q{
-		{ 1 while $x; }
-		&$cb(7);
-	}, q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure               {
-		        Statement
-		            Token::Number                  1
-		            Token::Word                        while
-		            Token::Symbol                      $x
-		            Token::Structure                   ;
-		        Token::Structure               }
-		Statement
-		    Token::Cast                    &
-		    Token::Symbol                      $cb
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Number                  7
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+test_document q{
+	{ 1 while $x; }
+	&$cb(7);
+}, q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	            Token::Word                        while
+	            Token::Symbol                      $x
+	            Token::Structure                   ;
+	        Token::Structure               }
+	Statement
+	    Token::Cast                    &
+	    Token::Symbol                      $cb
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  7
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # ── Bug 55: a method name, a postfix ++/--, and a subscript's } END A TERM ──
 #
