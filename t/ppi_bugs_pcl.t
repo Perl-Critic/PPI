@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 112 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 114 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2295,4 +2295,59 @@ test_statement 'print $fh %h', q{
 test_statement 'foo *bar', q{
 	Token::Word    foo
 	Token::Symbol      *bar
+};
+
+# §55, the block-after-block case: a { right after a block's } opens the next
+# BLOCK, not a subscript, so a glob after the second block starts the next
+# statement (perl-tests/array.t: `{ ... }\n\n{ ... }\n\n*trit = *scile;`).
+TODO: {
+	local $TODO =
+	  'PCL §55: a { after a block\'s } is taken for a chained subscript';
+
+	# a glob after two consecutive blocks starts the next statement
+	test_document '{ my $y = 1; } { my %h; } *trit = *scile;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Variable
+		            Token::Word                   my
+		            Token::Symbol                     $y
+		            Token::Operator                   =
+		            Token::Number                     1
+		            Token::Structure                  ;
+		        Token::Structure              }
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Variable
+		            Token::Word                   my
+		            Token::Symbol                     %h
+		            Token::Structure                  ;
+		        Token::Structure              }
+		Statement
+		    Token::Symbol                 *trit
+		    Token::Operator                   =
+		    Token::Symbol                     *scile
+		    Token::Structure                  ;
+	};
+}
+
+# a subscript after a dereference block ends a term: * multiplies (control)
+test_statement '${$r}{a}*f()', q{
+	Token::Cast                $
+	Structure::Block
+	    Token::Structure           {
+	    Statement
+	        Token::Symbol              $r
+	    Token::Structure           }
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                *
+	Token::Word                    f
+	Structure::List
+	    Token::Structure           (
+	    Token::Structure           )
 };
