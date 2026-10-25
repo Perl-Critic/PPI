@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 119 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 149 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2424,4 +2424,83 @@ test_statement '$h{a} ~~ @a', q{
 	    Token::Structure           }
 	Token::Operator                ~~
 	Token::Symbol                  @a
+};
+
+# §24, every punctuation name: perl accepts @X and %X for each of these
+# characters in term position (probed 5.40.3, `scalar(@X)` / `scalar(%X)`),
+# as it accepts $X.  A @ cast is only ever followed by $, { or a name, so
+# there is no second reading; after a term a % is still the modulo operator.
+TODO: {
+	local $TODO = 'PCL §24: a punctuation-named array or hash such as @? or %?'
+	  . ' is split into two tokens';
+	for my $name (
+		'@!', '@.', '@/',  '@~', '@&', '@%', '@=', '@<', '@>', '@,',
+		'@|', '@@', '@\\', '%?', '%.', '%/', '%~', '%&', '%%', '%=',
+		'%<', '%>', '%,',  '%|', '%@', '%\\'
+	  )
+	{
+		test_statement "my \@k = (scalar($name));", qq{
+			Statement::Variable
+			    Token::Word                            my
+			    Token::Symbol                              \@k
+			    Token::Operator                            =
+			    Structure::List
+			        Token::Structure                       (
+			        Statement::Expression
+			            Token::Word                            scalar
+			            Structure::List
+			                Token::Structure                       (
+			                Statement::Expression
+			                    Token::Magic                           $name
+			                Token::Structure                       )
+			        Token::Structure                       )
+			    Token::Structure                           ;
+		};
+	}
+}
+
+# after a term %= is the assignment operator (control)
+test_statement '$x %= 3;', q{
+	Token::Symbol     $x
+	Token::Operator       %=
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# after a subscript % is modulo, .5 a number (control)
+test_statement '$h{a}%.5;', q{
+	Token::Symbol              $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                %
+	Token::Number::Float           .5
+	Token::Structure               ;
+};
+
+# after a number % is modulo (control)
+test_statement '$z = 7 %.5;', q{
+	Token::Symbol         $z
+	Token::Operator           =
+	Token::Number             7
+	Token::Operator           %
+	Token::Number::Float      .5
+	Token::Structure          ;
+};
+
+# a @ before { stays a cast (control)
+test_statement 'my $n = @{$r};', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $n
+	    Token::Operator                =
+	    Token::Cast                    @
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $r
+	        Token::Structure           }
+	    Token::Structure               ;
 };
