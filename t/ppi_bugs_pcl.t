@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 91 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 112 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2056,3 +2056,262 @@ TODO: {
 		    Token::Structure                   ;
 	};
 }
+
+# ── Bug 55: a method name, a postfix ++/--, and a subscript's } END A TERM ──
+#
+#   $ perl -e 'package O; sub w {10} package main; my $o = bless {}, "O";
+#              sub w {2} my %h = (a => 5); my $i = 5;
+#              print $o->w*w(), " ", $i++*w(), " ", $h{a}%-1, "\n"'
+#   20 10 0
+#
+# After a term perl expects an operator (toke.c: PL_expect is XOPERATOR).  PPI
+# knows that for a symbol, a number, a quote and a closing ) or ], but not
+# for three other ends of a term: a method name after -> (a Word), a postfix
+# ++ or -- (an Operator), and the } of a subscript or of a dereference block.
+# After them PPI lexes *w as a glob, %- as the magic hash, .2 and -1 as
+# numbers and / as the start of a match.  Rows marked (control) are the
+# spellings PPI already reads right and that must keep their meaning.
+TODO: {
+	local $TODO = 'PCL §55: after a method name, a postfix ++/-- or a }, PPI'
+	  . ' misjudges whether a term has ended';
+
+	# a method name ends a term: * multiplies
+	test_statement '$o->w*w()', q{
+		Token::Symbol         $o
+		Token::Operator           ->
+		Token::Word               w
+		Token::Operator           *
+		Token::Word               w
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+	};
+
+	# a method name ends a term: . concatenates
+	test_statement '$o->name.2', q{
+		Token::Symbol    $o
+		Token::Operator      ->
+		Token::Word          name
+		Token::Operator      .
+		Token::Number        2
+	};
+
+	# a method name ends a term: - subtracts
+	test_statement '$o->w-1', q{
+		Token::Symbol    $o
+		Token::Operator      ->
+		Token::Word          w
+		Token::Operator      -
+		Token::Number        1
+	};
+
+	# a method name ends a term: % is modulo
+	test_statement '$o->h%-1', q{
+		Token::Symbol    $o
+		Token::Operator      ->
+		Token::Word          h
+		Token::Operator      %
+		Token::Number        -1
+	};
+
+	# a postfix ++ ends a term: * multiplies
+	test_statement '$i++*f()', q{
+		Token::Symbol         $i
+		Token::Operator           ++
+		Token::Operator           *
+		Token::Word               f
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+	};
+
+	# a postfix ++ ends a term: / divides
+	test_statement '$i++ / 2', q{
+		Token::Symbol    $i
+		Token::Operator      ++
+		Token::Operator      /
+		Token::Number        2
+	};
+
+	# a postfix ++ ends a term: . concatenates
+	test_statement '$i++.2', q{
+		Token::Symbol    $i
+		Token::Operator      ++
+		Token::Operator      .
+		Token::Number        2
+	};
+
+	# a postfix -- ends a term: % is modulo
+	test_statement '$i--%-1', q{
+		Token::Symbol    $i
+		Token::Operator      --
+		Token::Operator      %
+		Token::Number        -1
+	};
+
+	# a subscript's } ends a term: * multiplies
+	test_statement '$h{a}*f()', q{
+		Token::Symbol              $h
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                a
+		    Token::Structure           }
+		Token::Operator                *
+		Token::Word                    f
+		Structure::List
+		    Token::Structure           (
+		    Token::Structure           )
+	};
+
+	# a subscript's } ends a term: % is modulo
+	test_statement '$h{a}%-1', q{
+		Token::Symbol              $h
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                a
+		    Token::Structure           }
+		Token::Operator                %
+		Token::Number                  -1
+	};
+
+	# a chained subscript's } ends a term
+	test_statement '$x->{a}{b}*f()', q{
+		Token::Symbol              $x
+		Token::Operator                ->
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                a
+		    Token::Structure           }
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                b
+		    Token::Structure           }
+		Token::Operator                *
+		Token::Word                    f
+		Structure::List
+		    Token::Structure           (
+		    Token::Structure           )
+	};
+
+	# a dereference block's } ends a term: * multiplies
+	test_statement '@{$h}*$x', q{
+		Token::Cast            @
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $h
+		    Token::Structure       }
+		Token::Operator            *
+		Token::Symbol              $x
+	};
+
+	# a dereference block's } ends a term: % is modulo
+	test_statement '${$x}%$y', q{
+		Token::Cast            $
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $x
+		    Token::Structure       }
+		Token::Operator            %
+		Token::Symbol              $y
+	};
+
+	# do BLOCK's } ends a term: * multiplies
+	test_statement 'do { 1 }*f()', q{
+		Token::Word            do
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Number          1
+		    Token::Structure       }
+		Token::Operator            *
+		Token::Word                f
+		Structure::List
+		    Token::Structure       (
+		    Token::Structure       )
+	};
+
+	# a block filehandle's } does not end a term: .5 is a number
+	test_statement 'print {$fh} .5', q{
+		Token::Word            print
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $fh
+		    Token::Structure       }
+		Token::Number::Float       .5
+	};
+}
+
+# a prefix ++ opens a term (control)
+test_statement '++$i*$x', q{
+	Token::Operator  ++
+	Token::Symbol        $i
+	Token::Operator      *
+	Token::Symbol        $x
+};
+
+# after a sub body's } a glob starts the statement (control)
+test_document 'sub f {} *bar = \&f;', q{
+	Statement::Sub
+	    Token::Word               sub
+	    Token::Word                   f
+	    Structure::Block
+	        Token::Structure          {
+	        Token::Structure          }
+	Statement
+	    Token::Symbol             *bar
+	    Token::Operator               =
+	    Token::Cast                   \
+	    Token::Symbol                 &f
+	    Token::Structure              ;
+};
+
+# after a block's } a glob starts the statement (control)
+test_document 'if ($x) { } *g = \&f;', q{
+	Statement::Compound
+	    Token::Word                    if
+	    Structure::Condition
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $x
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Token::Structure               }
+	Statement
+	    Token::Symbol                  *g
+	    Token::Operator                    =
+	    Token::Cast                        \
+	    Token::Symbol                      &f
+	    Token::Structure                   ;
+};
+
+# after map's block a glob is the list (control)
+test_statement 'map { $_ } *STDOUT', q{
+	Token::Word           map
+	Structure::Block
+	    Token::Structure      {
+	    Statement
+	        Token::Magic          $_
+	    Token::Structure      }
+	Token::Symbol             *STDOUT
+};
+
+# after a scalar filehandle a hash is the list (control)
+test_statement 'print $fh %h', q{
+	Token::Word    print
+	Token::Symbol      $fh
+	Token::Symbol      %h
+};
+
+# after a plain word a glob is its argument (control)
+test_statement 'foo *bar', q{
+	Token::Word    foo
+	Token::Symbol      *bar
+};
