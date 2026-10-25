@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 149 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 155 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2491,4 +2491,83 @@ test_statement 'my $n = @{$r};', q{
 	            Token::Symbol              $r
 	        Token::Structure           }
 	    Token::Structure               ;
+};
+
+# §55, a builtin that takes no operand is a whole TERM: time, wait,
+# wantarray, fork, getppid, ... (perl -e 'print time.2' prints the time
+# with a 2 appended; `time %.5e1` is a modulo).  After one of them the
+# tokenizer is in operator position.
+TODO: {
+	local $TODO =
+	  'PCL §55: a builtin that takes no operand does not end a term';
+
+	# after time % is modulo
+	test_statement '$t = time %.5e1;', q{
+		Token::Symbol       $t
+		Token::Operator         =
+		Token::Word             time
+		Token::Operator         %
+		Token::Number::Exp      .5e1
+		Token::Structure        ;
+	};
+
+	# after time . concatenates
+	test_statement '$t = time.2;', q{
+		Token::Symbol     $t
+		Token::Operator       =
+		Token::Word           time
+		Token::Operator       .
+		Token::Number         2
+		Token::Structure      ;
+	};
+
+	# after wait - subtracts
+	test_statement '$t = wait-1;', q{
+		Token::Symbol     $t
+		Token::Operator       =
+		Token::Word           wait
+		Token::Operator       -
+		Token::Number         1
+		Token::Structure      ;
+	};
+
+	# after time %~ is modulo of a complement
+	test_statement '$t = time %~$y;', q{
+		Token::Symbol     $t
+		Token::Operator       =
+		Token::Word           time
+		Token::Operator       %
+		Token::Operator       ~
+		Token::Symbol         $y
+		Token::Structure      ;
+	};
+
+	# after time * multiplies
+	test_statement '$t = time*f();', q{
+		Token::Symbol         $t
+		Token::Operator           =
+		Token::Word               time
+		Token::Operator           *
+		Token::Word               f
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+}
+
+# time before => stays a word (control)
+test_statement 'my %h = (time => 1);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    time
+	            Token::Operator                =>
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Structure                   ;
 };
