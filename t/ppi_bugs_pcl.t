@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 114 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 119 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2345,4 +2345,88 @@ test_statement '${$r}{a}*f()', q{
 	Structure::List
 	    Token::Structure           (
 	    Token::Structure           )
+};
+
+# §21, after a BLOCK: the } of a block does not end a term, so a ~~ after it
+# is two complements.  perl -e 'my $y = 3; my @a = map { $_ } ~~$y; print "@a"'
+# prints 3, and so does print {$fh} ~~$y.  After a SCALAR filehandle perl reads
+# the smart match (print $fh ~~$y prints the empty string), and after a
+# subscript's } too.
+TODO: {
+	local $TODO =
+	  'PCL §21: a term-initial ~~ is lexed as the smart-match operator';
+
+	# after map's block ~~ is two complements
+	test_statement 'my @a = map { $_ } ~~$y;', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 @a
+		    Token::Operator               =
+		    Token::Word                   map
+		    Structure::Block
+		        Token::Structure          {
+		        Statement
+		            Token::Magic              $_
+		        Token::Structure          }
+		    Token::Operator               ~
+		    Token::Operator               ~
+		    Token::Symbol                 $y
+		    Token::Structure              ;
+	};
+
+	# after a block filehandle ~~ is two complements
+	test_statement 'print {$fh} ~~$y;', q{
+		Token::Word            print
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $fh
+		    Token::Structure       }
+		Token::Operator            ~
+		Token::Operator            ~
+		Token::Symbol              $y
+		Token::Structure           ;
+	};
+
+	# after a compound statement's block ~~ is two complements
+	test_document 'if ($x) { 1 } ~~$y;', q{
+		Statement::Compound
+		    Token::Word                    if
+		    Structure::Condition
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  $x
+		        Token::Structure               )
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Number                  1
+		        Token::Structure               }
+		Statement
+		    Token::Operator                ~
+		    Token::Operator                    ~
+		    Token::Symbol                      $y
+		    Token::Structure                   ;
+	};
+}
+
+# after a scalar filehandle ~~ is the smart match, as perl reads it (control)
+test_statement 'print $fh ~~$y;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Operator       ~~
+	Token::Symbol         $y
+	Token::Structure      ;
+};
+
+# after a subscript's } ~~ is the smart match (control)
+test_statement '$h{a} ~~ @a', q{
+	Token::Symbol              $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                ~~
+	Token::Symbol                  @a
 };
