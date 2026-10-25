@@ -2352,63 +2352,58 @@ test_statement '${$r}{a}*f()', q{
 # prints 3, and so does print {$fh} ~~$y.  After a SCALAR filehandle perl reads
 # the smart match (print $fh ~~$y prints the empty string), and after a
 # subscript's } too.
-TODO: {
-	local $TODO =
-	  'PCL §21: a term-initial ~~ is lexed as the smart-match operator';
+# after map's block ~~ is two complements
+test_statement 'my @a = map { $_ } ~~$y;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @a
+	    Token::Operator               =
+	    Token::Word                   map
+	    Structure::Block
+	        Token::Structure          {
+	        Statement
+	            Token::Magic              $_
+	        Token::Structure          }
+	    Token::Operator               ~
+	    Token::Operator               ~
+	    Token::Symbol                 $y
+	    Token::Structure              ;
+};
 
-	# after map's block ~~ is two complements
-	test_statement 'my @a = map { $_ } ~~$y;', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Symbol                 @a
-		    Token::Operator               =
-		    Token::Word                   map
-		    Structure::Block
-		        Token::Structure          {
-		        Statement
-		            Token::Magic              $_
-		        Token::Structure          }
-		    Token::Operator               ~
-		    Token::Operator               ~
-		    Token::Symbol                 $y
-		    Token::Structure              ;
-	};
+# after a block filehandle ~~ is two complements
+test_statement 'print {$fh} ~~$y;', q{
+	Token::Word            print
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $fh
+	    Token::Structure       }
+	Token::Operator            ~
+	Token::Operator            ~
+	Token::Symbol              $y
+	Token::Structure           ;
+};
 
-	# after a block filehandle ~~ is two complements
-	test_statement 'print {$fh} ~~$y;', q{
-		Token::Word            print
-		Structure::Block
-		    Token::Structure       {
-		    Statement
-		        Token::Symbol          $fh
-		    Token::Structure       }
-		Token::Operator            ~
-		Token::Operator            ~
-		Token::Symbol              $y
-		Token::Structure           ;
-	};
-
-	# after a compound statement's block ~~ is two complements
-	test_document 'if ($x) { 1 } ~~$y;', q{
-		Statement::Compound
-		    Token::Word                    if
-		    Structure::Condition
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  $x
-		        Token::Structure               )
-		    Structure::Block
-		        Token::Structure               {
-		        Statement
-		            Token::Number                  1
-		        Token::Structure               }
-		Statement
-		    Token::Operator                ~
-		    Token::Operator                    ~
-		    Token::Symbol                      $y
-		    Token::Structure                   ;
-	};
-}
+# after a compound statement's block ~~ is two complements
+test_document 'if ($x) { 1 } ~~$y;', q{
+	Statement::Compound
+	    Token::Word                    if
+	    Structure::Condition
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $x
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+	Statement
+	    Token::Operator                ~
+	    Token::Operator                    ~
+	    Token::Symbol                      $y
+	    Token::Structure                   ;
+};
 
 # after a scalar filehandle ~~ is the smart match, as perl reads it (control)
 test_statement 'print $fh ~~$y;', q{
