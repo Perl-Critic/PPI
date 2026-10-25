@@ -1151,23 +1151,19 @@ test_statement '@? = (1,2);', q{
 
 # The documented siblings prove the intent — @- and @+ ARE single Magic tokens,
 # so the name rule is an enumeration where perl has a character class.
-TODO: {
-	local $TODO =
-	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
-	test_statement 'my $n = scalar(@!);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $n
-		    Token::Operator                    =
-		    Token::Word                        scalar
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Magic                   @!
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+test_statement 'my $n = scalar(@!);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $n
+	    Token::Operator                    =
+	    Token::Word                        scalar
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Magic                   @!
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # The `%` sigil is worse, because there is no Cast to notice: `keys %?` comes
 # out as Word(keys) Operator(%) Operator(?), i.e. a modulus of nothing.  perl
@@ -1177,19 +1173,15 @@ TODO: {
 #   7                        # `%3, "\n"` is the HASH %3, passed to f
 #   $ perl -e 'sub f { 7 } print f() % 3, "\n"'
 #   1                        # after `)` a term has ended: modulo
-TODO: {
-	local $TODO =
-	  'PCL §24: A PUNCTUATION-named array @? is split into Cast + Operator';
-	test_statement 'my @k = keys %?;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @k
-		    Token::Operator           =
-		    Token::Word               keys
-		    Token::Magic              %?
-		    Token::Structure          ;
-	};
-}
+test_statement 'my @k = keys %?;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @k
+	    Token::Operator           =
+	    Token::Word               keys
+	    Token::Magic              %?
+	    Token::Structure          ;
+};
 
 # ── Bug 25: `-name` after a token that ENDS A TERM is one negative-bareword ───
 #
@@ -2430,33 +2422,29 @@ test_statement '$h{a} ~~ @a', q{
 # characters in term position (probed 5.40.3, `scalar(@X)` / `scalar(%X)`),
 # as it accepts $X.  A @ cast is only ever followed by $, { or a name, so
 # there is no second reading; after a term a % is still the modulo operator.
-TODO: {
-	local $TODO = 'PCL §24: a punctuation-named array or hash such as @? or %?'
-	  . ' is split into two tokens';
-	for my $name (
-		'@!', '@.', '@/',  '@~', '@&', '@%', '@=', '@<', '@>', '@,',
-		'@|', '@@', '@\\', '%?', '%.', '%/', '%~', '%&', '%%', '%=',
-		'%<', '%>', '%,',  '%|', '%@', '%\\'
-	  )
-	{
-		test_statement "my \@k = (scalar($name));", qq{
-			Statement::Variable
-			    Token::Word                            my
-			    Token::Symbol                              \@k
-			    Token::Operator                            =
-			    Structure::List
-			        Token::Structure                       (
-			        Statement::Expression
-			            Token::Word                            scalar
-			            Structure::List
-			                Token::Structure                       (
-			                Statement::Expression
-			                    Token::Magic                           $name
-			                Token::Structure                       )
-			        Token::Structure                       )
-			    Token::Structure                           ;
-		};
-	}
+for my $name (
+	'@!', '@.', '@/',  '@~', '@&', '@%', '@=', '@<', '@>', '@,',
+	'@|', '@@', '@\\', '%?', '%.', '%/', '%~', '%&', '%%', '%=',
+	'%<', '%>', '%,',  '%|', '%@', '%\\'
+  )
+{
+	test_statement "my \@k = (scalar($name));", qq{
+		Statement::Variable
+		    Token::Word                            my
+		    Token::Symbol                              \@k
+		    Token::Operator                            =
+		    Structure::List
+		        Token::Structure                       (
+		        Statement::Expression
+		            Token::Word                            scalar
+		            Structure::List
+		                Token::Structure                       (
+		                Statement::Expression
+		                    Token::Magic                           $name
+		                Token::Structure                       )
+		        Token::Structure                       )
+		    Token::Structure                           ;
+	};
 }
 
 # after a term %= is the assignment operator (control)
