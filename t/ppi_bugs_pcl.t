@@ -2570,29 +2570,24 @@ test_statement 'my %h = (time => 1);', q{
 # §24, the caret: perl -e '@^ = (1,2); print scalar(@^)' prints 2.  The
 # hash %^, which perl accepts too, is not covered here (see §74); caret
 # names such as %^H already are one token.
-TODO: {
-	local $TODO = 'PCL §24: a punctuation-named array or hash such as @? or %?'
-	  . ' is split into two tokens';
-
-	# `@^` in term position is one Magic token
-	test_statement 'my @k = (scalar(@^));', q{
-		Statement::Variable
-		    Token::Word                            my
-		    Token::Symbol                              @k
-		    Token::Operator                            =
-		    Structure::List
-		        Token::Structure                       (
-		        Statement::Expression
-		            Token::Word                            scalar
-		            Structure::List
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Magic                           @^
-		                Token::Structure                       )
-		        Token::Structure                       )
-		    Token::Structure                           ;
-	};
-}
+# `@^` in term position is one Magic token
+test_statement 'my @k = (scalar(@^));', q{
+	Statement::Variable
+	    Token::Word                            my
+	    Token::Symbol                              @k
+	    Token::Operator                            =
+	    Structure::List
+	        Token::Structure                       (
+	        Statement::Expression
+	            Token::Word                            scalar
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Magic                           @^
+	                Token::Structure                       )
+	        Token::Structure                       )
+	    Token::Structure                           ;
+};
 
 # `%^H` stays one Magic token (control)
 test_statement 'my $n = scalar(%^H);', q{
