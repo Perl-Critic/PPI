@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 170 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 177 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2783,4 +2783,87 @@ test_statement 'my $s = sub { 1 } / 2;', q{
 	    Token::Operator                /
 	    Token::Number                  2
 	    Token::Structure               ;
+};
+
+# §26, more positions of the same bug: after return and local, and in a
+# list (the five rows above are after = and at the start).
+TODO: {
+	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
+	  . ' split into two operators';
+
+	# *! after return is one glob
+	test_statement 'return *!;', q{
+		Statement::Break
+		    Token::Word           return
+		    Token::Symbol             *!
+		    Token::Structure          ;
+	};
+
+	# *12 after local is one glob
+	test_statement 'local *12 = sub { 1 };', q{
+		Statement::Variable
+		    Token::Word                local
+		    Token::Symbol                  *12
+		    Token::Operator                =
+		    Token::Word                    sub
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		    Token::Structure               ;
+	};
+
+	# *- and *+ in a list are globs
+	test_statement '@a = (*-, *+);', q{
+		Token::Symbol              @a
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Symbol              *-
+		        Token::Operator            ,
+		        Token::Symbol              *+
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+}
+
+# The controls: after a term a * multiplies, *$g is a glob dereference, and
+# after an unknown word the existing guess stays.
+# a scalar times -1 multiplies (control)
+test_statement '$x = $y *-1;', q{
+	Token::Symbol     $x
+	Token::Operator       =
+	Token::Symbol         $y
+	Token::Operator       *
+	Token::Number         -1
+	Token::Structure      ;
+};
+
+# 2*3 multiplies (control)
+test_statement '$x = 2*3;', q{
+	Token::Symbol     $x
+	Token::Operator       =
+	Token::Number         2
+	Token::Operator       *
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# *$g is a glob dereference (control)
+test_statement '$z = *$g;', q{
+	Token::Symbol     $z
+	Token::Operator       =
+	Token::Cast           *
+	Token::Symbol         $g
+	Token::Structure      ;
+};
+
+# after an unknown word * stays an operator (control)
+test_statement 'foo *-1;', q{
+	Token::Word       foo
+	Token::Operator       *
+	Token::Number         -1
+	Token::Structure      ;
 };
