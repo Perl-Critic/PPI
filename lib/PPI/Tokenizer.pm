@@ -819,6 +819,153 @@ sub _opcontext {
 	return ''
 }
 
+my %TERM_AFTER_WORD = map { $_ => 1 } qw( sub return );
+
+# Tell whether the previous significant token is the } of a block after
+# which perl expects a term, because a statement or a list starts there.
+# That is a block whose { follows nothing, a ;, another block's }, a label,
+# the ) of a compound statement's condition, or a word such as BEGIN, map,
+# grep or a sub's name, also behind the sub's prototype or attributes.  The
+# block of an anonymous sub and the anonymous hash after return are terms
+# themselves, so they don't count.
+sub _after_statement_block {
+	my ($self) = @_;
+	my ( $close, $cursor ) =
+	  $self->_significant_before( scalar @{ $self->{tokens} } );
+	return ""
+	  if not $close
+	  or not $close->isa("PPI::Token::Structure")
+	  or $close->content ne "}";
+	return "" if ( $self->_curly_kind($cursor) || "" ) ne "block";
+	my ( $prev, $at ) = $self->_before_sub_decorations(
+		$self->_significant_before( $self->_matching_opener($cursor) ) );
+	return 1 if not $prev or $prev->isa("PPI::Token::Label");
+	my $content = $prev->content;
+	if ( $prev->isa("PPI::Token::Structure") ) {
+		return 1 if $content eq ";" or $content eq "}";
+		return $self->_paren_heads_statement_block($at) if $content eq ")";
+		return "";
+	}
+	return ( $prev->isa("PPI::Token::Word")
+		  and not $TERM_AFTER_WORD{$content} );
+}
+
+# Find the significant token before index $cursor, and return it with its
+# index, or undef and -1 when there is none.
+sub _significant_before {
+	my ( $self, $cursor ) = @_;
+	my $tokens = $self->{tokens};
+	while ( --$cursor >= 0 ) {
+		return ( $tokens->[$cursor], $cursor )
+		  if $tokens->[$cursor]->significant;
+	}
+	return ( undef, -1 );
+}
+
+# Name what the } at index $cursor closes, judged by the token before its {:
+#   "subscript"  after a symbol, a ->, a ], or the } of another subscript or
+#                of a dereference ($h{a}, $r->{a}{b}, @{$r}{qw( a b )})
+#   "deref"      after a cast (@{$r})
+#   "value"      after do or eval, whose block gives a value (do { 1 })
+#   "block"      anything else, also a { that opens the document
+#   undef        no matching { (an unbalanced })
+sub _curly_kind {
+	my ( $self, $cursor ) = @_;
+	my $open = $self->_matching_opener($cursor);
+	return if $open < 0;
+	my ( $prev, $at ) = $self->_significant_before($open);
+	return "block"     if not $prev;
+	return "subscript" if $prev->isa("PPI::Token::Symbol");
+	my $content = $prev->content;
+	return "subscript" if $content eq "->" or $content eq "]";
+	return "deref"     if $prev->isa("PPI::Token::Cast");
+	return "value"
+	  if $prev->isa("PPI::Token::Word")
+	  and ( $content eq "do" or $content eq "eval" );
+	return "block" if $content ne "}";
+
+	# A { right after the } of a subscript or a dereference chains another
+	# subscript, while after a block's } it opens the next block.
+	my $before = $self->_curly_kind($at) || "";
+	return ( $before eq "subscript" or $before eq "deref" )
+	  ? "subscript"
+	  : "block";
+}
+
+my %OPENER = ( "}" => "{", ")" => "(" );
+
+# Find the index of the { or ( that the } or ) at index $cursor closes, or
+# -1 when there is none.
+sub _matching_opener {
+	my ( $self, $cursor ) = @_;
+	my $tokens = $self->{tokens};
+	my $close  = $tokens->[$cursor]->content;
+	my $depth  = 1;
+	while ( --$cursor >= 0 ) {
+		my $token = $tokens->[$cursor];
+		next     if not $token->isa("PPI::Token::Structure");
+		$depth++ if $token->content eq $close;
+		$depth-- if $token->content eq $OPENER{$close};
+		last     if not $depth;
+	}
+	return $cursor;
+}
+
+# Step back from the token before the { of a sub's body over the sub's
+# prototype and attributes (sub f ($) { }, sub f :lvalue { }), to its name
+# or to sub itself.  Takes and returns a token and its index.
+sub _before_sub_decorations {
+	my ( $self, $prev, $at ) = @_;
+	my $in_attributes = "";
+	while ($prev) {
+		if ( $prev->isa("PPI::Token::Attribute") ) {
+			$in_attributes = 1;
+		}
+		elsif ( $in_attributes
+			and $prev->isa("PPI::Token::Operator")
+			and $prev->content eq ":" )
+		{
+			$in_attributes = "";
+		}
+		elsif ( not $prev->isa("PPI::Token::Prototype") ) {
+			last;
+		}
+		( $prev, $at ) = $self->_significant_before($at);
+	}
+	return ( $prev, $at );
+}
+
+my %PAREN_BLOCK_WORD =
+  map { $_ => 1 } qw( if elsif unless while until for foreach );
+my %LOOP_VARIABLE_DECLARATOR = map { $_ => 1 } qw( my our state );
+
+# Tell whether the ) at index $cursor closes the condition of a compound
+# statement (if, while, for and the like, also with a loop variable) or the
+# signature of a named sub, so that a statement starts after the block that
+# follows it.
+sub _paren_heads_statement_block {
+	my ( $self, $cursor ) = @_;
+	my ( $prev, $at )     = $self->_before_sub_decorations(
+		$self->_significant_before( $self->_matching_opener($cursor) ) );
+	return "" if not $prev;
+	if ( $prev->isa("PPI::Token::Symbol") ) {
+		( $prev, $at ) = $self->_significant_before($at);
+		( $prev, $at ) = $self->_significant_before($at)
+		  if $prev
+		  and $prev->isa("PPI::Token::Word")
+		  and $LOOP_VARIABLE_DECLARATOR{ $prev->content };
+		return (  $prev
+			  and $prev->isa("PPI::Token::Word")
+			  and $prev->content =~ /^for(?:each)?$/ );
+	}
+	return "" if not $prev->isa("PPI::Token::Word");
+	return 1  if $PAREN_BLOCK_WORD{ $prev->content };
+	my ($sub) = $self->_significant_before($at);
+	return (  $sub
+		  and $sub->isa("PPI::Token::Word")
+		  and $sub->content eq "sub" );
+}
+
 # Assuming we are currently parsing the word 'x', return true
 # if previous tokens imply the x is an operator, false otherwise.
 sub _current_x_is_operator {

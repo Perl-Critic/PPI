@@ -24,26 +24,22 @@ TIDY: {
 MATCH_AFTER_STATEMENT_BLOCK: {
 	# After the } of a block that ends a statement, or that a word like grep
 	# takes, perl expects a term, so a / there starts a match.
-  TODO: {
-		local $TODO = "a / after a statement block is read as a division";
-		slash_token_is "{ 1 }\n/x/ and print;",        "Regexp::Match", "/x/";
-		slash_token_is '{ 1 }/x/ and print;',          "Regexp::Match", "/x/";
-		slash_token_is 'BEGIN { 1 } /x/ and print;',   "Regexp::Match", "/x/";
-		slash_token_is 'L: { 1 } /x/ and print;',      "Regexp::Match", "/x/";
-		slash_token_is 'map { 0 } /z/',                "Regexp::Match", "/z/";
-		slash_token_is '@a = grep { 1 } /(x)/;',       "Regexp::Match", "/(x)/";
-		slash_token_is 'if ($y) { 1 } /x/ and print;', "Regexp::Match", "/x/";
-		slash_token_is 'if ($y) { 1 } else { 2 } /x/ and print;',
-		  "Regexp::Match", "/x/";
-		slash_token_is 'for my $i (@y) { 1 } /x/ and print;',
-		  "Regexp::Match", "/x/";
-		slash_token_is 'foreach $i (@y) { 1 } /x/ and print;',
-		  "Regexp::Match", "/x/";
-		slash_token_is 'sub f { 1 } /x/ and print;',     "Regexp::Match", "/x/";
-		slash_token_is 'sub g ($) { 1 } /x/ and print;', "Regexp::Match", "/x/";
-		slash_token_is 'sub h :lvalue { 1 } /x/ and print;',
-		  "Regexp::Match", "/x/";
-	}
+	slash_token_is "{ 1 }\n/x/ and print;",        "Regexp::Match", "/x/";
+	slash_token_is '{ 1 }/x/ and print;',          "Regexp::Match", "/x/";
+	slash_token_is 'BEGIN { 1 } /x/ and print;',   "Regexp::Match", "/x/";
+	slash_token_is 'L: { 1 } /x/ and print;',      "Regexp::Match", "/x/";
+	slash_token_is 'map { 0 } /z/',                "Regexp::Match", "/z/";
+	slash_token_is '@a = grep { 1 } /(x)/;',       "Regexp::Match", "/(x)/";
+	slash_token_is 'if ($y) { 1 } /x/ and print;', "Regexp::Match", "/x/";
+	slash_token_is 'if ($y) { 1 } else { 2 } /x/ and print;',
+	  "Regexp::Match", "/x/";
+	slash_token_is 'for my $i (@y) { 1 } /x/ and print;',
+	  "Regexp::Match", "/x/";
+	slash_token_is 'foreach $i (@y) { 1 } /x/ and print;',
+	  "Regexp::Match", "/x/";
+	slash_token_is 'sub f { 1 } /x/ and print;',         "Regexp::Match", "/x/";
+	slash_token_is 'sub g ($) { 1 } /x/ and print;',     "Regexp::Match", "/x/";
+	slash_token_is 'sub h :lvalue { 1 } /x/ and print;', "Regexp::Match", "/x/";
 
 	# Subscripts, dereferences, anonymous subs and do blocks are terms, so a
 	# / after them divides.
