@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 206 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 230 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -3424,3 +3424,398 @@ test_statement 'print({a => 1});', q{
 	    Token::Structure                   )
 	Token::Structure                       ;
 };
+
+# §6 §10 §29, the whole loop-variable slot of foreach (perly.y's FOR rules):
+# `for [my|our|state] $x`, a dereference (`for $$f`, `for ${$r}`,
+# `for ${*$f}`), a refaliasing variable (`for \my %h`, `for my \%h`,
+# `for \$x`) and the n-at-a-time list of 5.36 (`for my ($q, $r)`) all read
+# `( LIST ) BLOCK` next.  Each is ONE Statement::Compound of type foreach,
+# and the statement after it is its own.
+TODO: {
+	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
+	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+	test_document 'for $$f (5, 11) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Token::Symbol                    $f
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+		Statement
+		    Token::Word                  f
+		    Structure::List
+		        Token::Structure             (
+		        Token::Structure             )
+		    Token::Structure                 ;
+	};
+	is +( compound_types('for $$f (5, 11) { 1 } f();') )[0], 'foreach',
+	  'for $$f (5, 11) { 1 } f();: the compound is a foreach';
+	test_document 'for ${$r} (5, 11) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Symbol                $r
+		        Token::Structure             }
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+		Statement
+		    Token::Word                  f
+		    Structure::List
+		        Token::Structure             (
+		        Token::Structure             )
+		    Token::Structure                 ;
+	};
+	is +( compound_types('for ${$r} (5, 11) { 1 } f();') )[0], 'foreach',
+	  'for ${$r} (5, 11) { 1 } f();: the compound is a foreach';
+}
+TODO: {
+	local $TODO = 'PCL §6: for ${*$f} (LIST) { } — LEXER DIES: "Illegal state'
+	  . ' in \'for\' compound statement"';
+	test_document 'for ${*$f} (5, 11) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Cast                  *
+		            Token::Symbol                    $f
+		        Token::Structure             }
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+		Statement
+		    Token::Word                  f
+		    Structure::List
+		        Token::Structure             (
+		        Token::Structure             )
+		    Token::Structure                 ;
+	};
+	is +( compound_types('for ${*$f} (5, 11) { 1 } f();') )[0], 'foreach',
+	  'for ${*$f} (5, 11) { 1 } f();: the compound is a foreach';
+}
+TODO: {
+	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
+	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+	test_document 'for $$$r (5, 11) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Cast                      $
+		    Token::Cast                      $
+		    Token::Symbol                    $r
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Number                5
+		            Token::Operator              ,
+		            Token::Number                11
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+		Statement
+		    Token::Word                  f
+		    Structure::List
+		        Token::Structure             (
+		        Token::Structure             )
+		    Token::Structure                 ;
+	};
+	is +( compound_types('for $$$r (5, 11) { 1 } f();') )[0], 'foreach',
+	  'for $$$r (5, 11) { 1 } f();: the compound is a foreach';
+}
+TODO: {
+	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+	test_document 'for my ($q, $r) (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                  for
+		    Token::Word                      my
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Symbol                $q
+		            Token::Operator              ,
+		            Token::Symbol                $r
+		        Token::Structure             )
+		    Structure::List
+		        Token::Structure             (
+		        Statement
+		            Token::Symbol                @l
+		        Token::Structure             )
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Number                1
+		        Token::Structure             }
+		Statement
+		    Token::Word                  f
+		    Structure::List
+		        Token::Structure             (
+		        Token::Structure             )
+		    Token::Structure                 ;
+	};
+}
+is +( compound_types('for my ($q, $r) (@l) { 1 } f();') )[0], 'foreach',
+  'for my ($q, $r) (@l) { 1 } f();: the compound is a foreach';
+TODO: {
+	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+	test_document 'for \my %h (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Cast                    \
+		    Token::Word                    my
+		    Token::Symbol                  %h
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Symbol              @l
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                f
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+	is +( compound_types('for \my %h (@l) { 1 } f();') )[0], 'foreach',
+	  'for \my %h (@l) { 1 } f();: the compound is a foreach';
+	test_document 'for my \%h (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Word                    my
+		    Token::Cast                    \
+		    Token::Symbol                  %h
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Symbol              @l
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                f
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+}
+is +( compound_types('for my \%h (@l) { 1 } f();') )[0], 'foreach',
+  'for my \%h (@l) { 1 } f();: the compound is a foreach';
+TODO: {
+	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+	test_document 'for \my $x (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Cast                    \
+		    Token::Word                    my
+		    Token::Symbol                  $x
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Symbol              @l
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                f
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+	is +( compound_types('for \my $x (@l) { 1 } f();') )[0], 'foreach',
+	  'for \my $x (@l) { 1 } f();: the compound is a foreach';
+	test_document 'for \$x (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Cast                    \
+		    Token::Symbol                  $x
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Symbol              @l
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                f
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+	is +( compound_types('for \$x (@l) { 1 } f();') )[0], 'foreach',
+	  'for \$x (@l) { 1 } f();: the compound is a foreach';
+	test_document 'L: for \our @a (@l) { 1 } f();', q{
+		Statement::Compound
+		    Token::Label               L:
+		    Token::Word                    for
+		    Token::Cast                    \
+		    Token::Word                    our
+		    Token::Symbol                  @a
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Symbol              @l
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                f
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+	is +( compound_types('L: for \our @a (@l) { 1 } f();') )[0], 'foreach',
+	  'L: for \our @a (@l) { 1 } f();: the compound is a foreach';
+}
+
+# one compound, then f(); (control)
+test_document 'for my $x (@l) { 1 } f();', q{
+	Statement::Compound
+	    Token::Word                for
+	    Token::Word                    my
+	    Token::Symbol                  $x
+	    Structure::List
+	        Token::Structure           (
+	        Statement
+	            Token::Symbol              @l
+	        Token::Structure           )
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Word                f
+	    Structure::List
+	        Token::Structure           (
+	        Token::Structure           )
+	    Token::Structure               ;
+};
+test_document 'for $x qw(a b) { 1 } f();', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Symbol                    $x
+	    Token::QuoteLike::Words          qw(a b)
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Number                1
+	        Token::Structure             }
+	Statement
+	    Token::Word                  f
+	    Structure::List
+	        Token::Structure             (
+	        Token::Structure             )
+	    Token::Structure                 ;
+};
+test_document 'for (my $i = 0; $i < 3; $i++) { 1 } f();', q{
+	Statement::Compound
+	    Token::Word                   for
+	    Structure::For
+	        Token::Structure              (
+	        Statement::Variable
+	            Token::Word                   my
+	            Token::Symbol                 $i
+	            Token::Operator               =
+	            Token::Number                 0
+	            Token::Structure              ;
+	        Statement
+	            Token::Symbol                 $i
+	            Token::Operator               <
+	            Token::Number                 3
+	            Token::Structure              ;
+	        Statement
+	            Token::Symbol                 $i
+	            Token::Operator               ++
+	        Token::Structure              )
+	    Structure::Block
+	        Token::Structure              {
+	        Statement
+	            Token::Number                 1
+	        Token::Structure              }
+	Statement
+	    Token::Word                   f
+	    Structure::List
+	        Token::Structure              (
+	        Token::Structure              )
+	    Token::Structure                  ;
+};
+test_document 'for (@l) { 1 } f();', q{
+	Statement::Compound
+	    Token::Word                for
+	    Structure::List
+	        Token::Structure           (
+	        Statement
+	            Token::Symbol              @l
+	        Token::Structure           )
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Word                f
+	    Structure::List
+	        Token::Structure           (
+	        Token::Structure           )
+	    Token::Structure               ;
+};
+
+sub compound_types {
+	my $doc = PPI::Document->new( \$_[0] ) or return;
+	return map { $_->type } @{ $doc->find('PPI::Statement::Compound') || [] };
+}
