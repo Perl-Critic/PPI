@@ -990,34 +990,26 @@ test_statement 'is(~~$y, 3);', q{
 # and `$n -e $b` is a perl syntax error.  Adjacency is the discriminator —
 # `print $fh - e $f` really IS a subtraction printed to STDOUT,
 # `$fh - $f->e` (perl -MO=Deparse), and perl honours the space.
-TODO: {
-	local $TODO =
-	  'PCL §22: A filetest after a SCALAR filehandle is split into - + WORD';
-	test_statement 'print $fh -e $f;', q{
-		Token::Word       print
-		Token::Symbol         $fh
-		Token::Operator       -e
-		Token::Symbol         $f
-		Token::Structure      ;
-	};
-}
+test_statement 'print $fh -e $f;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Operator       -e
+	Token::Symbol         $f
+	Token::Structure      ;
+};
 
 # The block-handle form splits the same way…
-TODO: {
-	local $TODO =
-	  'PCL §22: A filetest after a SCALAR filehandle is split into - + WORD';
-	test_statement 'print {$x} -e $f;', q{
-		Token::Word            print
-		Structure::Block
-		    Token::Structure       {
-		    Statement
-		        Token::Symbol          $x
-		    Token::Structure       }
-		Token::Operator            -e
-		Token::Symbol              $f
-		Token::Structure           ;
-	};
-}
+test_statement 'print {$x} -e $f;', q{
+	Token::Word            print
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $x
+	    Token::Structure       }
+	Token::Operator            -e
+	Token::Symbol              $f
+	Token::Structure           ;
+};
 
 # …while the BAREWORD handle already lexes correctly — the inverse that shows
 # the two paths disagree about the same operator.
@@ -1867,27 +1859,23 @@ test_statement '1e3-1;', q{
 # §35 -- a filetest right after a `BEGIN { … }` block is split into Operator(-)
 # + Word, although the block's `}` ends the statement and `-e` starts a new
 # one.  perl: `BEGIN { 1 } -e _; print "x\n"` prints x.
-TODO: {
-	local $TODO = 'PCL §35: A filetest right after a BEGIN { … } block on the'
-	  . ' same line is split into - + WORD';
-	test_document 'BEGIN { 1 } -e _; print "x\n";', q{
-		Statement::Scheduled
-		    Token::Word                BEGIN
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		Statement
-		    Token::Operator            -e
-		    Token::Magic                   _
-		    Token::Structure               ;
-		Statement
-		    Token::Word                print
-		    Token::Quote::Double           "x\n"
-		    Token::Structure               ;
-	};
-}
+test_document 'BEGIN { 1 } -e _; print "x\n";', q{
+	Statement::Scheduled
+	    Token::Word                BEGIN
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Operator            -e
+	    Token::Magic                   _
+	    Token::Structure               ;
+	Statement
+	    Token::Word                print
+	    Token::Quote::Double           "x\n"
+	    Token::Structure               ;
+};
 
 # §36 -- the `[1]` of a braced element `${a}[1]` is lexed as an anonymous-array
 # Constructor, while `${h}{k}` gets a Subscript.  perl: `@a = (1, 2, 3);
@@ -2600,65 +2588,60 @@ test_statement 'my $n = scalar(%^H);', q{
 # stands before the - and none after it (perl -e 'print $fh -1' prints -1 to
 # $fh), and after the } of a block that ends a statement or takes a list
 # (BEGIN { 1 } -e $f, { 1 } -e $f, sort { $a <=> $b } -1, 2).
-TODO: {
-	local $TODO =
-	  'PCL §22/§35: a - that starts a term is lexed as a subtraction';
+# print $fh -1 prints the number -1 to $fh
+test_statement 'print $fh -1;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Number         -1
+	Token::Structure      ;
+};
 
-	# print $fh -1 prints the number -1 to $fh
-	test_statement 'print $fh -1;', q{
-		Token::Word       print
-		Token::Symbol         $fh
-		Token::Number         -1
-		Token::Structure      ;
-	};
+# a filetest after a bare block
+test_document '{ 1 } -e $f;', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Operator            -e
+	    Token::Symbol                  $f
+	    Token::Structure               ;
+};
 
-	# a filetest after a bare block
-	test_document '{ 1 } -e $f;', q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		Statement
-		    Token::Operator            -e
-		    Token::Symbol                  $f
-		    Token::Structure               ;
-	};
+# a filetest after an END block
+test_document 'END { 1 } -e $f;', q{
+	Statement::Scheduled
+	    Token::Word                END
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Operator            -e
+	    Token::Symbol                  $f
+	    Token::Structure               ;
+};
 
-	# a filetest after an END block
-	test_document 'END { 1 } -e $f;', q{
-		Statement::Scheduled
-		    Token::Word                END
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		Statement
-		    Token::Operator            -e
-		    Token::Symbol                  $f
-		    Token::Structure               ;
-	};
-
-	# sort BLOCK -1, 2 sorts the number -1
-	test_statement '@s = sort { $a <=> $b } -1, 2;', q{
-		Token::Symbol            @s
-		Token::Operator              =
-		Token::Word                  sort
-		Structure::Block
-		    Token::Structure         {
-		    Statement
-		        Token::Symbol            $a
-		        Token::Operator              <=>
-		        Token::Symbol                $b
-		    Token::Structure         }
-		Token::Number                -1
-		Token::Operator              ,
-		Token::Number                2
-		Token::Structure             ;
-	};
-}
+# sort BLOCK -1, 2 sorts the number -1
+test_statement '@s = sort { $a <=> $b } -1, 2;', q{
+	Token::Symbol            @s
+	Token::Operator              =
+	Token::Word                  sort
+	Structure::Block
+	    Token::Structure         {
+	    Statement
+	        Token::Symbol            $a
+	        Token::Operator              <=>
+	        Token::Symbol                $b
+	    Token::Structure         }
+	Token::Number                -1
+	Token::Operator              ,
+	Token::Number                2
+	Token::Structure             ;
+};
 
 # The controls: a spaced - after the handle, a - after an anonymous sub and a
 # - after a subscript stay subtractions.
