@@ -36,14 +36,11 @@ binmode $_, ':utf8'
 # correctly gives as Cast '$' + Symbol '$ref'.  For $$$ref PPI instead emits the
 # special process-ID variable $$ (PPI::Token::Magic) + Symbol '$ref', so the
 # extra dereference is lost and there is no PID variable in this code at all.
-TODO: {
-	local $TODO = 'PCL §1: $$$ref (double dereference) tokenized as $$ + $ref';
-	test_statement '$$$ref', q{
-		Token::Cast    $
-		Token::Cast        $
-		Token::Symbol      $ref
-	};
-}
+test_statement '$$$ref', q{
+	Token::Cast    $
+	Token::Cast        $
+	Token::Symbol      $ref
+};
 
 # ── Bug 1b: $${EXPR} — the same mis-lex, plus a STRUCTURE error on the braces ──
 #
@@ -52,18 +49,15 @@ TODO: {
 # PPI::Structure::Subscript, i.e. a hash key.  Compare ${$ref}, which PPI
 # correctly gives as Cast '$' + PPI::Structure::Block.  A consumer that repairs
 # only the Magic still has a subscript with no base in front of it.
-TODO: {
-	local $TODO = 'PCL §1: $${$ref} tokenized as $$ + a Subscript';
-	test_statement '$${$ref}', q{
-		Token::Cast            $
-		Token::Cast                $
-		Structure::Block
-		    Token::Structure       {
-		    Statement
-		        Token::Symbol          $ref
-		    Token::Structure       }
-	};
-}
+test_statement '$${$ref}', q{
+	Token::Cast            $
+	Token::Cast                $
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $ref
+	    Token::Structure       }
+};
 
 # ── Bug 2: C99 hex-float literal 0x1.8p+1 is split into 5 tokens ───────────────
 #

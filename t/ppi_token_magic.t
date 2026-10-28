@@ -66,28 +66,25 @@ PUNCTUATION_ARRAY: {
 }
 
 TRIPLE_DOLLAR: {
-	TODO: {
-		local $TODO = '$$$a is lexed as the magic $$ and $a';
-		test_statement 'my $x = $$$a;', q{
-			Statement::Variable
-			    Token::Word           my
-			    Token::Symbol             $x
-			    Token::Operator           =
-			    Token::Cast               $
-			    Token::Cast               $
-			    Token::Symbol             $a
-			    Token::Structure          ;
-		};
-		test_statement 'my $y = $$$$b;', q{
-			Statement::Variable
-			    Token::Word           my
-			    Token::Symbol             $y
-			    Token::Operator           =
-			    Token::Cast               $
-			    Token::Cast               $
-			    Token::Cast               $
-			    Token::Symbol             $b
-			    Token::Structure          ;
-		};
-	}
+	test_statement 'my $x = $$$a;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $x
+		    Token::Operator           =
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Symbol             $a
+		    Token::Structure          ;
+	};
+	test_statement 'my $y = $$$$b;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $y
+		    Token::Operator           =
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Symbol             $b
+		    Token::Structure          ;
+	};
 }
