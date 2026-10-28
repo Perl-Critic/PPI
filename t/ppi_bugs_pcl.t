@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 241 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 251 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4000,3 +4000,140 @@ test_statement 'my %v = %$r{"a", "b"};', q{
 	        Token::Structure                  }
 	    Token::Structure                      ;
 };
+
+# §5 -- a { where a statement starts is a block unless what follows says
+# anonymous hash.  perl's rule (toke.c, the curly look-ahead): a } right
+# away, or a first term that is a string or a word followed by =>, or a
+# string, a number or a word not starting with a lower-case letter
+# followed by a comma -- perl -e 'sub f { { "a", "foo" } } print ref f()'
+# prints HASH, and so do { 1, 2 } and { Foo, 1 }; { foo, 1 }, { $x, 1 }
+# and { 1.5, 2 } are blocks.
+# the statement-initial { is a Structure::Block (control)
+test_document '{ foo, 1 };', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Word                  foo
+	            Token::Operator                  ,
+	            Token::Number                    1
+	        Token::Structure             }
+	Statement::Null
+	    Token::Structure             ;
+};
+
+# the statement-initial { is a Structure::Block (control)
+test_document '{ $x, 1 };', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Symbol                $x
+	            Token::Operator                  ,
+	            Token::Number                    1
+	        Token::Structure             }
+	Statement::Null
+	    Token::Structure             ;
+};
+
+# the statement-initial { is a Structure::Block (control)
+test_document '{ 1.5, 2 };', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Number::Float              1.5
+	            Token::Operator                       ,
+	            Token::Number                         2
+	        Token::Structure                  }
+	Statement::Null
+	    Token::Structure                  ;
+};
+
+# the statement-initial { is a Structure::Block (control)
+test_document "{ 'a' };", q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Single              'a'
+	        Token::Structure                  }
+	Statement::Null
+	    Token::Structure                  ;
+};
+
+# the statement-initial { is a Structure::Constructor (control)
+test_statement "{ 'a' => 1 };", q{
+	Structure::Constructor
+	    Token::Structure              {
+	    Statement
+	        Token::Quote::Single          'a'
+	        Token::Operator               =>
+	        Token::Number                 1
+	    Token::Structure              }
+	Token::Structure                  ;
+};
+TODO: {
+	local $TODO = 'PCL §5: { LITERAL , ... } (anon hash, comma-separated)'
+	  . ' misclassified as a Block';
+
+	# the statement-initial { is a Structure::Constructor (PCL §5)
+	test_statement "{ 'a', 'foo' };", q{
+		Structure::Constructor
+		    Token::Structure              {
+		    Statement
+		        Token::Quote::Single          'a'
+		        Token::Operator               ,
+		        Token::Quote::Single          'foo'
+		    Token::Structure              }
+		Token::Structure                  ;
+	};
+
+	# the statement-initial { is a Structure::Constructor (PCL §5)
+	test_statement '{ "a", 1 };', q{
+		Structure::Constructor
+		    Token::Structure              {
+		    Statement
+		        Token::Quote::Double          "a"
+		        Token::Operator               ,
+		        Token::Number                 1
+		    Token::Structure              }
+		Token::Structure                  ;
+	};
+
+	# the statement-initial { is a Structure::Constructor (PCL §5)
+	test_statement '{ 1, 2 };', q{
+		Structure::Constructor
+		    Token::Structure         {
+		    Statement
+		        Token::Number            1
+		        Token::Operator          ,
+		        Token::Number            2
+		    Token::Structure         }
+		Token::Structure             ;
+	};
+
+	# the statement-initial { is a Structure::Constructor (PCL §5)
+	test_statement '{ Foo, 1 };', q{
+		Structure::Constructor
+		    Token::Structure         {
+		    Statement
+		        Token::Word              Foo
+		        Token::Operator          ,
+		        Token::Number            1
+		    Token::Structure         }
+		Token::Structure             ;
+	};
+
+	# the statement-initial { is a Structure::Constructor (PCL §5)
+	test_statement '{ q(a), 1 };', q{
+		Structure::Constructor
+		    Token::Structure               {
+		    Statement
+		        Token::Quote::Literal          q(a)
+		        Token::Operator                ,
+		        Token::Number                  1
+		    Token::Structure               }
+		Token::Structure                   ;
+	};
+}
