@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 40 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 42 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Test::Tree qw( test_statement );
@@ -63,4 +63,31 @@ PUNCTUATION_ARRAY: {
 		    Token::Structure           )
 		Token::Structure               ;
 	};
+}
+
+TRIPLE_DOLLAR: {
+	TODO: {
+		local $TODO = '$$$a is lexed as the magic $$ and $a';
+		test_statement 'my $x = $$$a;', q{
+			Statement::Variable
+			    Token::Word           my
+			    Token::Symbol             $x
+			    Token::Operator           =
+			    Token::Cast               $
+			    Token::Cast               $
+			    Token::Symbol             $a
+			    Token::Structure          ;
+		};
+		test_statement 'my $y = $$$$b;', q{
+			Statement::Variable
+			    Token::Word           my
+			    Token::Symbol             $y
+			    Token::Operator           =
+			    Token::Cast               $
+			    Token::Cast               $
+			    Token::Cast               $
+			    Token::Symbol             $b
+			    Token::Structure          ;
+		};
+	}
 }
