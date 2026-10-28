@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 157 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 164 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2592,4 +2592,114 @@ test_statement 'my $n = scalar(%^H);', q{
 	            Token::Magic                   %^H
 	        Token::Structure               )
 	    Token::Structure                   ;
+};
+
+# §22 and §35, the rest of the rule.  perl reads a - as the start of a TERM
+# (toke.c: PL_expect = XTERM) in two places where PPI's operator context says
+# subtraction: in the filehandle slot of print $fh LIST, when whitespace
+# stands before the - and none after it (perl -e 'print $fh -1' prints -1 to
+# $fh), and after the } of a block that ends a statement or takes a list
+# (BEGIN { 1 } -e $f, { 1 } -e $f, sort { $a <=> $b } -1, 2).
+TODO: {
+	local $TODO =
+	  'PCL §22/§35: a - that starts a term is lexed as a subtraction';
+
+	# print $fh -1 prints the number -1 to $fh
+	test_statement 'print $fh -1;', q{
+		Token::Word       print
+		Token::Symbol         $fh
+		Token::Number         -1
+		Token::Structure      ;
+	};
+
+	# a filetest after a bare block
+	test_document '{ 1 } -e $f;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Operator            -e
+		    Token::Symbol                  $f
+		    Token::Structure               ;
+	};
+
+	# a filetest after an END block
+	test_document 'END { 1 } -e $f;', q{
+		Statement::Scheduled
+		    Token::Word                END
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Operator            -e
+		    Token::Symbol                  $f
+		    Token::Structure               ;
+	};
+
+	# sort BLOCK -1, 2 sorts the number -1
+	test_statement '@s = sort { $a <=> $b } -1, 2;', q{
+		Token::Symbol            @s
+		Token::Operator              =
+		Token::Word                  sort
+		Structure::Block
+		    Token::Structure         {
+		    Statement
+		        Token::Symbol            $a
+		        Token::Operator              <=>
+		        Token::Symbol                $b
+		    Token::Structure         }
+		Token::Number                -1
+		Token::Operator              ,
+		Token::Number                2
+		Token::Structure             ;
+	};
+}
+
+# The controls: a spaced - after the handle, a - after an anonymous sub and a
+# - after a subscript stay subtractions.
+# print $fh - e $f subtracts a call of e (control)
+test_statement 'print $fh - e $f;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Operator       -
+	Token::Word           e
+	Token::Symbol         $f
+	Token::Structure      ;
+};
+
+# an anonymous sub minus 1 subtracts (control)
+test_statement 'my $s = sub { 1 } - 1;', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $s
+	    Token::Operator                =
+	    Token::Word                    sub
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Operator                -
+	    Token::Number                  1
+	    Token::Structure               ;
+};
+
+# a subscript minus 1 subtracts (control)
+test_statement '$x = $h{a} -1;', q{
+	Token::Symbol              $x
+	Token::Operator                =
+	Token::Symbol                  $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                -
+	Token::Number                  1
+	Token::Structure               ;
 };
