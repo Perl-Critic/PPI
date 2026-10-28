@@ -24,7 +24,6 @@ TIDY: {
 MATCH_AFTER_STATEMENT_BLOCK: {
 	# After the } of a block that ends a statement, or that a word like grep
 	# takes, perl expects a term, so a / there starts a match.
-	$TODO = "a / after a statement block is read as a division";
 	slash_token_is "{ 1 }\n/x/ and print;",        "Regexp::Match", "/x/";
 	slash_token_is '{ 1 }/x/ and print;',          "Regexp::Match", "/x/";
 	slash_token_is 'BEGIN { 1 } /x/ and print;',   "Regexp::Match", "/x/";
@@ -41,7 +40,6 @@ MATCH_AFTER_STATEMENT_BLOCK: {
 	slash_token_is 'sub f { 1 } /x/ and print;',         "Regexp::Match", "/x/";
 	slash_token_is 'sub g ($) { 1 } /x/ and print;',     "Regexp::Match", "/x/";
 	slash_token_is 'sub h :lvalue { 1 } /x/ and print;', "Regexp::Match", "/x/";
-	undef $TODO;
 
 	# Subscripts, dereferences, anonymous subs and do blocks are terms, so a
 	# / after them divides.

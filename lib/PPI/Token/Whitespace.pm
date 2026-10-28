@@ -362,6 +362,10 @@ sub __TOKENIZER__on_char {
 			return 'Regexp::Match';
 		}
 
+		# Start a match after a block, as in BEGIN { } /x/ and grep { } /x/.
+		# perl expects a term there.
+		return "Regexp::Match" if $t->_after_statement_block;
+
 		# Functions and keywords
 		if (
 			$MATCHWORD{$prec}
