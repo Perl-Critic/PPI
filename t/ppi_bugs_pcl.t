@@ -1689,70 +1689,62 @@ test_document 'sub main::_ { "x" } print 1;', q{
 # is split EVERYWHERE -- and the stray `)` reaches the lexer, which uses it to
 # close a structure.  `$(` is not affected, and without the pragma `$)` is a
 # single Magic token.
-TODO: {
-	local $TODO = 'PCL §32: $) is tokenized as Symbol:$ + Structure:) ANYWHERE'
-	  . ' once the signatures feature is on';
-	test_document q{
-		use v5.36;
-		my $e = $);
-	}, q{
-		Statement::Include
-		    Token::Word                 use
-		    Token::Number::Version          v5.36
-		    Token::Structure                ;
-		Statement::Variable
-		    Token::Word                 my
-		    Token::Symbol                   $e
-		    Token::Operator                 =
-		    Token::Magic                    $)
-		    Token::Structure                ;
-	};
-}
+test_document q{
+	use v5.36;
+	my $e = $);
+}, q{
+	Statement::Include
+	    Token::Word                 use
+	    Token::Number::Version          v5.36
+	    Token::Structure                ;
+	Statement::Variable
+	    Token::Word                 my
+	    Token::Symbol                   $e
+	    Token::Operator                 =
+	    Token::Magic                    $)
+	    Token::Structure                ;
+};
 
 # The structural damage: the stray `)` closes blocks that are not closed.
-TODO: {
-	local $TODO = 'PCL §32: $) is tokenized as Symbol:$ + Structure:) ANYWHERE'
-	  . ' once the signatures feature is on';
-	test_document q{
-		use v5.36;
-		sub f {
-		  if (1) {
-		    my $x = $)
-		  }
-		  return 1;
-		}
-	}, q{
-		Statement::Include
-		    Token::Word                            use
-		    Token::Number::Version                     v5.36
-		    Token::Structure                           ;
-		Statement::Sub
-		    Token::Word                            sub
-		    Token::Word                                f
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement::Compound
-		            Token::Word                            if
-		            Structure::Condition
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Number                          1
-		                Token::Structure                       )
-		            Structure::Block
-		                Token::Structure                       {
-		                Statement::Variable
-		                    Token::Word                            my
-		                    Token::Symbol                              $x
-		                    Token::Operator                            =
-		                    Token::Magic                               $)
-		                Token::Structure                       }
-		        Statement::Break
-		            Token::Word                            return
-		            Token::Number                              1
-		            Token::Structure                           ;
-		        Token::Structure                       }
-	};
-}
+test_document q{
+	use v5.36;
+	sub f {
+	  if (1) {
+	    my $x = $)
+	  }
+	  return 1;
+	}
+}, q{
+	Statement::Include
+	    Token::Word                            use
+	    Token::Number::Version                     v5.36
+	    Token::Structure                           ;
+	Statement::Sub
+	    Token::Word                            sub
+	    Token::Word                                f
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement::Compound
+	            Token::Word                            if
+	            Structure::Condition
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Number                          1
+	                Token::Structure                       )
+	            Structure::Block
+	                Token::Structure                       {
+	                Statement::Variable
+	                    Token::Word                            my
+	                    Token::Symbol                              $x
+	                    Token::Operator                            =
+	                    Token::Magic                               $)
+	                Token::Structure                       }
+	        Statement::Break
+	            Token::Word                            return
+	            Token::Number                              1
+	            Token::Structure                           ;
+	        Token::Structure                       }
+};
 
 # The CONTROL: `$(` takes the correct branch in the same document.
 test_document q{
@@ -2859,42 +2851,37 @@ test_statement '*X = *::foo;', q{
 # signatures feature is on (perl: $, is the output field separator, $= the
 # page length).  A nameless parameter is a $ followed by ) , or = INSIDE a
 # signature, and only there.
-TODO: {
-	local $TODO = 'PCL §32: $, and $= are split into Symbol:$ and an Operator'
-	  . ' ANYWHERE once the signatures feature is on';
+# Magic=$, under the signatures feature is one Magic
+test_document q{
+	use v5.36;
+	my $s = $,;
+}, q{
+	Statement::Include
+	    Token::Word                 use
+	    Token::Number::Version          v5.36
+	    Token::Structure                ;
+	Statement::Variable
+	    Token::Word                 my
+	    Token::Symbol                   $s
+	    Token::Operator                 =
+	    Token::Magic                    $,
+	    Token::Structure                ;
+};
 
-	# Magic=$, under the signatures feature is one Magic
-	test_document q{
-		use v5.36;
-		my $s = $,;
-	}, q{
-		Statement::Include
-		    Token::Word                 use
-		    Token::Number::Version          v5.36
-		    Token::Structure                ;
-		Statement::Variable
-		    Token::Word                 my
-		    Token::Symbol                   $s
-		    Token::Operator                 =
-		    Token::Magic                    $,
-		    Token::Structure                ;
-	};
-
-	# Magic=$= under the signatures feature is one Magic
-	test_document q{
-		use v5.36;
-		print $=;
-	}, q{
-		Statement::Include
-		    Token::Word                 use
-		    Token::Number::Version          v5.36
-		    Token::Structure                ;
-		Statement
-		    Token::Word                 print
-		    Token::Magic                    $=
-		    Token::Structure                ;
-	};
-}
+# Magic=$= under the signatures feature is one Magic
+test_document q{
+	use v5.36;
+	print $=;
+}, q{
+	Statement::Include
+	    Token::Word                 use
+	    Token::Number::Version          v5.36
+	    Token::Structure                ;
+	Statement
+	    Token::Word                 print
+	    Token::Magic                    $=
+	    Token::Structure                ;
+};
 
 # The controls: nameless parameters in a named sub's, an anonymous sub's and
 # an attributed sub's signature stay a $ Symbol.
