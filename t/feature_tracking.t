@@ -212,7 +212,6 @@ FINALLY: {
 		'PPI::Token::Structure' => ';',
 	);
 
-	$TODO = "misparse of the finally block of a try statement as a new statement";
 	test_document [ feature_mods => { try => "perl" } ],
 	  'try {} catch ($e) {} finally {} 1;',
 	  [
@@ -255,7 +254,6 @@ FINALLY: {
 		@next_statement,
 	  ],
 	  "Syntax::Keyword::Try with finally and no catch";
-	undef $TODO;
 }
 
 HOMEBREW_ARGS: {

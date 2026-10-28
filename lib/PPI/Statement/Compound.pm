@@ -167,9 +167,9 @@ sub _complete {
 	$child->braces eq '{}'        or return '';
 	$child->_complete             or return '';
 
-	# A try block also needs a catch, as perl rejects it without one
+	# A try block also needs a catch or, with Syntax::Keyword::Try, a finally
 	return ''
-	  if $type eq 'try' and not grep $_->content eq 'catch', $self->schildren;
+	  if $type eq 'try' and not grep $_->content =~ /^(?:catch|finally)\z/, $self->schildren;
 
 	return 1;
 }

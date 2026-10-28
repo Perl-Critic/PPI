@@ -11,6 +11,8 @@ Revision history for Perl extension PPI
 	  continue block, as in when (1) { for (@x) { ... } continue; }
 	- fix misparse of the continue block of a bare block as a new statement,
 	  as in { ... } continue { ... }
+	- fix misparse of the finally block of a try statement as a new
+	  statement
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is
