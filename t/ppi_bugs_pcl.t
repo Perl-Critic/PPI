@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 200 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 206 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -3303,4 +3303,124 @@ test_document q{
 	        Token::Structure                  (
 	        Token::Structure                  )
 	    Token::Structure                      ;
+};
+
+# §37, the rest of the family: every list operator that takes a block
+# filehandle or program (print, printf, say, exec, system; with or without
+# CORE::) reads a { right after its ( the way it reads it without the
+# parens -- perl -e 'use feature "say"; my $fh = \*STDOUT;
+# say({$fh} "a"); CORE::say({$fh} "b")' prints a and b.  The block is the
+# first element of ONE statement inside the list.
+TODO: {
+	local $TODO =
+		'PCL §37: print({$fh} LIST) -- the parenthesised block'
+	  . ' filehandle -- is split into two statements, or its block is a'
+	  . ' CONSTRUCTOR';
+
+	# say: {$fh} is a Block opening the one plain statement in say({$fh} "a");
+	test_statement 'say({$fh} "a");', q{
+		Token::Word                    say
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $fh
+		            Token::Structure               }
+		        Token::Quote::Double           "a"
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+
+# CORE::say: {$fh} is a Block opening the one plain statement in CORE::say({$fh} "a");
+	test_statement 'CORE::say({$fh} "a");', q{
+		Token::Word                    CORE::say
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $fh
+		            Token::Structure               }
+		        Token::Quote::Double           "a"
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+
+# print with map in the list: {$fh} is a Block opening the one plain statement in print( {$fh} map { $_ } @d );
+	test_statement 'print( {$fh} map { $_ } @d );', q{
+		Token::Word                    print
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $fh
+		            Token::Structure               }
+		        Token::Word                    map
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Magic                   $_
+		            Token::Structure               }
+		        Token::Symbol                  @d
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+
+# system: {$prog} is a Block opening the one plain statement in system({$prog} "a", "b");
+	test_statement 'system({$prog} "a", "b");', q{
+		Token::Word                    system
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $prog
+		            Token::Structure               }
+		        Token::Quote::Double           "a"
+		        Token::Operator                ,
+		        Token::Quote::Double           "b"
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+
+# exec: {$prog} is a Block opening the one plain statement in exec({$prog} "a", "b");
+	test_statement 'exec({$prog} "a", "b");', q{
+		Token::Word                    exec
+		Structure::List
+		    Token::Structure               (
+		    Statement
+		        Structure::Block
+		            Token::Structure               {
+		            Statement
+		                Token::Symbol                  $prog
+		            Token::Structure               }
+		        Token::Quote::Double           "a"
+		        Token::Operator                ,
+		        Token::Quote::Double           "b"
+		    Token::Structure               )
+		Token::Structure                   ;
+	};
+}
+
+# print({a => 1}) stays an anonymous hash (control)
+test_statement 'print({a => 1});', q{
+	Token::Word                        print
+	Structure::List
+	    Token::Structure                   (
+	    Statement
+	        Structure::Constructor
+	            Token::Structure                   {
+	            Statement::Expression
+	                Token::Word                        a
+	                Token::Operator                    =>
+	                Token::Number                      1
+	            Token::Structure                   }
+	    Token::Structure                   )
+	Token::Structure                       ;
 };
