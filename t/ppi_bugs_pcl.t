@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 164 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 170 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2685,4 +2685,106 @@ test_statement '$x = $h{a} -1;', q{
 	Token::Operator                -
 	Token::Number                  1
 	Token::Structure               ;
+};
+
+# §56 -- the same rule for a /: after the } of a block that opens a
+# statement or that grep, map or sort takes, a / starts a match.  perl:
+# $_ = "x"; BEGIN { 1 } /x/ and print "m\n" prints m, and
+# grep { 1 } /(x)/ is the list of the match's groups.
+TODO: {
+	local $TODO = 'PCL §56: a / after a statement block is lexed as a division';
+
+	# a match after a BEGIN block
+	test_document 'BEGIN { 1 } /x/ and print;', q{
+		Statement::Scheduled
+		    Token::Word                BEGIN
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Regexp::Match       /x/
+		    Token::Operator                and
+		    Token::Word                    print
+		    Token::Structure               ;
+	};
+
+	# a match after a bare block
+	test_document '{ 1 } /x/ and print;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Regexp::Match       /x/
+		    Token::Operator                and
+		    Token::Word                    print
+		    Token::Structure               ;
+	};
+
+	# a match after a grep block
+	test_statement '@a = grep { 1 } /(x)/;', q{
+		Token::Symbol          @a
+		Token::Operator            =
+		Token::Word                grep
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Number          1
+		    Token::Structure       }
+		Token::Regexp::Match       /(x)/
+		Token::Structure           ;
+	};
+}
+
+# The controls: after a subscript, a dereference block and an anonymous sub
+# a / divides.
+# a subscript divided by 2 (control)
+test_statement '$x = $h{a} /2;', q{
+	Token::Symbol              $x
+	Token::Operator                =
+	Token::Symbol                  $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                /
+	Token::Number                  2
+	Token::Structure               ;
+};
+
+# a dereference divided by 2 (control)
+test_statement '$x = @{$r} /2;', q{
+	Token::Symbol          $x
+	Token::Operator            =
+	Token::Cast                @
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $r
+	    Token::Structure       }
+	Token::Operator            /
+	Token::Number              2
+	Token::Structure           ;
+};
+
+# an anonymous sub divided by 2 (control)
+test_statement 'my $s = sub { 1 } / 2;', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $s
+	    Token::Operator                =
+	    Token::Word                    sub
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Operator                /
+	    Token::Number                  2
+	    Token::Structure               ;
 };
