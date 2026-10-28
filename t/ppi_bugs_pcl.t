@@ -99,47 +99,43 @@ test_statement '7%-3', q{
 #   Lexer failed: Illegal state in 'for' compound statement
 # Plain `for $x (…)` is fine; `foreach ${*$f} (…)` fails identically, as does
 # the construct buried anywhere in a larger document (the whole parse dies).
-TODO: {
-	local $TODO = 'PCL §6: for ${*$f} (LIST) { } — LEXER DIES: "Illegal state'
-	  . ' in \'for\' compound statement"';
-	test_document
-	  'no strict "refs"; my $f = "v"; for ${*$f} (5,11,33) { print }', q{
-		Statement::Include
-		    Token::Word                  no
-		    Token::Word                      strict
-		    Token::Quote::Double             "refs"
-		    Token::Structure                 ;
-		Statement::Variable
-		    Token::Word                  my
-		    Token::Symbol                    $f
-		    Token::Operator                  =
-		    Token::Quote::Double             "v"
-		    Token::Structure                 ;
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Cast                      $
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Cast                  *
-		            Token::Symbol                    $f
-		        Token::Structure             }
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Number                5
-		            Token::Operator              ,
-		            Token::Number                11
-		            Token::Operator              ,
-		            Token::Number                33
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Word                  print
-		        Token::Structure             }
-	};
-}
+test_document 'no strict "refs"; my $f = "v"; for ${*$f} (5,11,33) { print }',
+  q{
+	Statement::Include
+	    Token::Word                  no
+	    Token::Word                      strict
+	    Token::Quote::Double             "refs"
+	    Token::Structure                 ;
+	Statement::Variable
+	    Token::Word                  my
+	    Token::Symbol                    $f
+	    Token::Operator                  =
+	    Token::Quote::Double             "v"
+	    Token::Structure                 ;
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Cast                      $
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Cast                  *
+	            Token::Symbol                    $f
+	        Token::Structure             }
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                5
+	            Token::Operator              ,
+	            Token::Number                11
+	            Token::Operator              ,
+	            Token::Number                33
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Word                  print
+	        Token::Structure             }
+};
 
 # ── Bug 5: a VARIABLE declaration's attribute is not a Token::Attribute ────────
 #
@@ -191,38 +187,35 @@ TODO: {
 # a consumer sees a `for` with no list and no block, and loses unrelated code
 # with it.  (Compare `for my $q (@l) { A() } print "x";`, which parses into two
 # statements as expected.)
-TODO: {
-	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
-	test_document 'for my ($q, $r) (@l) { A() } print "x";', q{
-		Statement::Compound
-		    Token::Word                       for
-		    Token::Word                           my
-		    Structure::List
-		        Token::Structure                  (
-		        Statement
-		            Token::Symbol                     $q
-		            Token::Operator                   ,
-		            Token::Symbol                     $r
-		        Token::Structure                  )
-		    Structure::List
-		        Token::Structure                  (
-		        Statement
-		            Token::Symbol                     @l
-		        Token::Structure                  )
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Word                       A
-		            Structure::List
-		                Token::Structure                  (
-		                Token::Structure                  )
-		        Token::Structure                  }
-		Statement
-		    Token::Word                       print
-		    Token::Quote::Double                  "x"
-		    Token::Structure                      ;
-	};
-}
+test_document 'for my ($q, $r) (@l) { A() } print "x";', q{
+	Statement::Compound
+	    Token::Word                       for
+	    Token::Word                           my
+	    Structure::List
+	        Token::Structure                  (
+	        Statement
+	            Token::Symbol                     $q
+	            Token::Operator                   ,
+	            Token::Symbol                     $r
+	        Token::Structure                  )
+	    Structure::List
+	        Token::Structure                  (
+	        Statement
+	            Token::Symbol                     @l
+	        Token::Structure                  )
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Word                       A
+	            Structure::List
+	                Token::Structure                  (
+	                Token::Structure                  )
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       print
+	    Token::Quote::Double                  "x"
+	    Token::Structure                      ;
+};
 
 # ── Bug 8: /PATTERN/ after a paren-less WORD is read as division ───────────────
 #
@@ -1387,69 +1380,65 @@ test_statement 'my $x = .5;', q{
 # ("Lexer failed: Illegal state in 'for' compound statement"), so the WHOLE
 # FILE is lost.  The same dereference outside a for head lexes fine, so the
 # fault is in the for-compound lexer's loop-variable slot.
-TODO: {
-	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
-	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
-	test_statement 'for $$f (1,2) { }', q{
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Cast                      $
-		    Token::Symbol                    $f
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Number                1
-		            Token::Operator              ,
-		            Token::Number                2
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Token::Structure             }
-	};
-	test_statement 'for ${$f} (1,2) { }', q{
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Cast                      $
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Symbol                $f
-		        Token::Structure             }
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Number                1
-		            Token::Operator              ,
-		            Token::Number                2
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Token::Structure             }
-	};
-	test_statement 'for ${*$f} (5,11,33) { }', q{
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Cast                      $
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Cast                  *
-		            Token::Symbol                    $f
-		        Token::Structure             }
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Number                5
-		            Token::Operator              ,
-		            Token::Number                11
-		            Token::Operator              ,
-		            Token::Number                33
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Token::Structure             }
-	};
-}
+test_statement 'for $$f (1,2) { }', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Cast                      $
+	    Token::Symbol                    $f
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                1
+	            Token::Operator              ,
+	            Token::Number                2
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Token::Structure             }
+};
+test_statement 'for ${$f} (1,2) { }', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Cast                      $
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Symbol                $f
+	        Token::Structure             }
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                1
+	            Token::Operator              ,
+	            Token::Number                2
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Token::Structure             }
+};
+test_statement 'for ${*$f} (5,11,33) { }', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Cast                      $
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Cast                  *
+	            Token::Symbol                    $f
+	        Token::Structure             }
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Number                5
+	            Token::Operator              ,
+	            Token::Number                11
+	            Token::Operator              ,
+	            Token::Number                33
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Token::Structure             }
+};
 
 # The controls PPI gets right and must keep getting right.
 test_statement 'my $x = ${*$f};', q{
@@ -1492,46 +1481,42 @@ test_statement 'for $x (1,2) { }', q{
 # and is silently wrong-shaped.  Under `use feature qw(refaliasing
 # declared_refs)` perl runs the loop, aliasing $x to each element's referent;
 # without those features it refuses to compile it.
-TODO: {
-	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
-	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
-	test_statement 'for my \$x (\$main::y) { 1 }', q{
-		Statement::Compound
-		    Token::Word                for
-		    Token::Word                    my
-		    Token::Cast                    \
-		    Token::Symbol                  $x
-		    Structure::List
-		        Token::Structure           (
-		        Statement
-		            Token::Cast                \
-		            Token::Symbol              $main::y
-		        Token::Structure           )
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-	};
-	test_statement 'foreach my \@a (\@main::b) { 1 }', q{
-		Statement::Compound
-		    Token::Word                foreach
-		    Token::Word                    my
-		    Token::Cast                    \
-		    Token::Symbol                  @a
-		    Structure::List
-		        Token::Structure           (
-		        Statement
-		            Token::Cast                \
-		            Token::Symbol              @main::b
-		        Token::Structure           )
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-	};
-}
+test_statement 'for my \$x (\$main::y) { 1 }', q{
+	Statement::Compound
+	    Token::Word                for
+	    Token::Word                    my
+	    Token::Cast                    \
+	    Token::Symbol                  $x
+	    Structure::List
+	        Token::Structure           (
+	        Statement
+	            Token::Cast                \
+	            Token::Symbol              $main::y
+	        Token::Structure           )
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
+test_statement 'foreach my \@a (\@main::b) { 1 }', q{
+	Statement::Compound
+	    Token::Word                foreach
+	    Token::Word                    my
+	    Token::Cast                    \
+	    Token::Symbol                  @a
+	    Structure::List
+	        Token::Structure           (
+	        Statement
+	            Token::Cast                \
+	            Token::Symbol              @main::b
+	        Token::Structure           )
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
 
 # The control PPI gets right and must keep getting right: `my` plus a PLAIN
 # symbol stays inside the compound.
@@ -3431,9 +3416,7 @@ test_statement 'print({a => 1});', q{
 # `for \$x`) and the n-at-a-time list of 5.36 (`for my ($q, $r)`) all read
 # `( LIST ) BLOCK` next.  Each is ONE Statement::Compound of type foreach,
 # and the statement after it is its own.
-TODO: {
-	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
-	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+{
 	test_document 'for $$f (5, 11) { 1 } f();', q{
 		Statement::Compound
 		    Token::Word                  for
@@ -3491,9 +3474,7 @@ TODO: {
 	is +( compound_types('for ${$r} (5, 11) { 1 } f();') )[0], 'foreach',
 	  'for ${$r} (5, 11) { 1 } f();: the compound is a foreach';
 }
-TODO: {
-	local $TODO = 'PCL §6: for ${*$f} (LIST) { } — LEXER DIES: "Illegal state'
-	  . ' in \'for\' compound statement"';
+{
 	test_document 'for ${*$f} (5, 11) { 1 } f();', q{
 		Statement::Compound
 		    Token::Word                  for
@@ -3526,9 +3507,7 @@ TODO: {
 	is +( compound_types('for ${*$f} (5, 11) { 1 } f();') )[0], 'foreach',
 	  'for ${*$f} (5, 11) { 1 } f();: the compound is a foreach';
 }
-TODO: {
-	local $TODO = 'PCL §29: A DEREFERENCE as the foreach loop variable fails'
-	  . ' the LEXER: "Illegal state in \'for\' compound statement"';
+{
 	test_document 'for $$$r (5, 11) { 1 } f();', q{
 		Statement::Compound
 		    Token::Word                  for
@@ -3557,41 +3536,37 @@ TODO: {
 	is +( compound_types('for $$$r (5, 11) { 1 } f();') )[0], 'foreach',
 	  'for $$$r (5, 11) { 1 } f();: the compound is a foreach';
 }
-TODO: {
-	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
-	test_document 'for my ($q, $r) (@l) { 1 } f();', q{
-		Statement::Compound
-		    Token::Word                  for
-		    Token::Word                      my
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Symbol                $q
-		            Token::Operator              ,
-		            Token::Symbol                $r
-		        Token::Structure             )
-		    Structure::List
-		        Token::Structure             (
-		        Statement
-		            Token::Symbol                @l
-		        Token::Structure             )
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Number                1
-		        Token::Structure             }
-		Statement
-		    Token::Word                  f
-		    Structure::List
-		        Token::Structure             (
-		        Token::Structure             )
-		    Token::Structure                 ;
-	};
-}
+test_document 'for my ($q, $r) (@l) { 1 } f();', q{
+	Statement::Compound
+	    Token::Word                  for
+	    Token::Word                      my
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Symbol                $q
+	            Token::Operator              ,
+	            Token::Symbol                $r
+	        Token::Structure             )
+	    Structure::List
+	        Token::Structure             (
+	        Statement
+	            Token::Symbol                @l
+	        Token::Structure             )
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Number                1
+	        Token::Structure             }
+	Statement
+	    Token::Word                  f
+	    Structure::List
+	        Token::Structure             (
+	        Token::Structure             )
+	    Token::Structure                 ;
+};
 is +( compound_types('for my ($q, $r) (@l) { 1 } f();') )[0], 'foreach',
   'for my ($q, $r) (@l) { 1 } f();: the compound is a foreach';
-TODO: {
-	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+{
 	test_document 'for \my %h (@l) { 1 } f();', q{
 		Statement::Compound
 		    Token::Word                for
@@ -3643,8 +3618,7 @@ TODO: {
 }
 is +( compound_types('for my \%h (@l) { 1 } f();') )[0], 'foreach',
   'for my \%h (@l) { 1 } f();: the compound is a foreach';
-TODO: {
-	local $TODO = 'PCL §10: for accepts only [my] $scalar as its loop variable';
+{
 	test_document 'for \my $x (@l) { 1 } f();', q{
 		Statement::Compound
 		    Token::Word                for
