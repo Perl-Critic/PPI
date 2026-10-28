@@ -149,20 +149,16 @@ TODO: {
 # Operator ':' plus ordinary Words — indistinguishable from an unrelated
 # expression fragment, so a consumer that supports `my $x <trailing expr>`
 # silently takes ": shared = 1" as that expression.
-TODO: {
-	local $TODO =
-	  'PCL §8: A variable declaration\'s ATTRIBUTE is not a Token::Attribute';
-	test_statement 'my $x : shared = 1;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $x
-		    Token::Operator           :
-		    Token::Attribute          shared
-		    Token::Operator           =
-		    Token::Number             1
-		    Token::Structure          ;
-	};
-}
+test_statement 'my $x : shared = 1;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           :
+	    Token::Attribute          shared
+	    Token::Operator           =
+	    Token::Number             1
+	    Token::Structure          ;
+};
 
 # ── Bug 6: ${ PUNCTUATION } is a variable, but lexes as Cast + Block ───────────
 #
@@ -2970,80 +2966,76 @@ test_document q{
 # §7 and §8, more shapes.  perl reads a word before a colon as a LABEL only
 # where it expects a statement (toke.c's XSTATE), and the colon after a
 # declared variable or list introduces the declaration's attributes.
-TODO: {
-	local $TODO = 'PCL §7/§8: an attribute is lexed as a label or a word';
+# an anonymous sub in a list takes an attribute, not a label
+test_statement 'my @a = (sub :lvalue { 1 });', q{
+	Statement::Variable
+	    Token::Word                        my
+	    Token::Symbol                          @a
+	    Token::Operator                        =
+	    Structure::List
+	        Token::Structure                   (
+	        Statement
+	            Token::Word                        sub
+	            Token::Operator                    :
+	            Token::Attribute                   lvalue
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      1
+	                Token::Structure                   }
+	        Token::Structure                   )
+	    Token::Structure                       ;
+};
 
-	# an anonymous sub in a list takes an attribute, not a label
-	test_statement 'my @a = (sub :lvalue { 1 });', q{
-		Statement::Variable
-		    Token::Word                        my
-		    Token::Symbol                          @a
-		    Token::Operator                        =
-		    Structure::List
-		        Token::Structure                   (
-		        Statement
-		            Token::Word                        sub
-		            Token::Operator                    :
-		            Token::Attribute                   lvalue
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      1
-		                Token::Structure                   }
-		        Token::Structure                   )
-		    Token::Structure                       ;
-	};
+# an anonymous sub in a list takes a spaced attribute
+test_statement 'my @s = (sub : lvalue { 1 });', q{
+	Statement::Variable
+	    Token::Word                        my
+	    Token::Symbol                          @s
+	    Token::Operator                        =
+	    Structure::List
+	        Token::Structure                   (
+	        Statement
+	            Token::Word                        sub
+	            Token::Operator                    :
+	            Token::Attribute                   lvalue
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      1
+	                Token::Structure                   }
+	        Token::Structure                   )
+	    Token::Structure                       ;
+};
 
-	# an anonymous sub in a list takes a spaced attribute
-	test_statement 'my @s = (sub : lvalue { 1 });', q{
-		Statement::Variable
-		    Token::Word                        my
-		    Token::Symbol                          @s
-		    Token::Operator                        =
-		    Structure::List
-		        Token::Structure                   (
-		        Statement
-		            Token::Word                        sub
-		            Token::Operator                    :
-		            Token::Attribute                   lvalue
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      1
-		                Token::Structure                   }
-		        Token::Structure                   )
-		    Token::Structure                       ;
-	};
+# a declared list takes an attribute (perl 5.28 removed `unique` and
+# rejects it by name, as an attribute)
+test_statement 'our ($p, $q) : unique;', q{
+	Statement::Variable
+	    Token::Word                    our
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $p
+	            Token::Operator                ,
+	            Token::Symbol                  $q
+	        Token::Structure               )
+	    Token::Operator                    :
+	    Token::Attribute                   unique
+	    Token::Structure                   ;
+};
 
-	# a declared list takes an attribute (perl 5.28 removed `unique` and
-	# rejects it by name, as an attribute)
-	test_statement 'our ($p, $q) : unique;', q{
-		Statement::Variable
-		    Token::Word                    our
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  $p
-		            Token::Operator                ,
-		            Token::Symbol                  $q
-		        Token::Structure               )
-		    Token::Operator                    :
-		    Token::Attribute                   unique
-		    Token::Structure                   ;
-	};
-
-	# a state variable takes an attribute
-	test_statement 'state $n :shared = 0;', q{
-		Statement::Variable
-		    Token::Word           state
-		    Token::Symbol             $n
-		    Token::Operator           :
-		    Token::Attribute          shared
-		    Token::Operator           =
-		    Token::Number             0
-		    Token::Structure          ;
-	};
-}
+# a state variable takes an attribute
+test_statement 'state $n :shared = 0;', q{
+	Statement::Variable
+	    Token::Word           state
+	    Token::Symbol             $n
+	    Token::Operator           :
+	    Token::Attribute          shared
+	    Token::Operator           =
+	    Token::Number             0
+	    Token::Structure          ;
+};
 
 # The controls: labels at the start of a statement, after a block and after
 # another label, and the colon of a ternary.
