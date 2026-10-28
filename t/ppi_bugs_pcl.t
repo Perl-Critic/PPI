@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 251 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 253 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4133,3 +4133,25 @@ test_statement '{ q(a), 1 };', q{
 	    Token::Structure               }
 	Token::Structure                   ;
 };
+
+# §13, the whole of it: the tokens of a document do not depend on the
+# caller's $/.  In slurp mode ($/ undefined, as code that has just read
+# the source is likely to be) a trailing comment absorbs its newline and
+# the newline after __DATA__ / __END__ becomes a Comment.
+TODO: {
+	local $TODO = 'PCL §13: Tokenization of a trailing __END__/__DATA__ section'
+	  . ' depends on $/';
+	{
+		my $src    = "# c\nx; # d\n__DATA__\nfoo\n";
+		my $tokens = sub {
+			join '|',
+			  map { ref($_) . '=' . $_->content }
+			  PPI::Document->new( \$src )->tokens;
+		};
+		my $plain = $tokens->();
+		is do { local $/; $tokens->() }, $plain,
+		  'the tokens are the same when $/ is undef';
+		is do { local $/ = "\r\n"; $tokens->() }, $plain,
+		  'the tokens are the same when $/ is "\r\n"';
+	}
+}
