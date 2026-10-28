@@ -2691,54 +2691,50 @@ test_statement '$x = $h{a} -1;', q{
 # statement or that grep, map or sort takes, a / starts a match.  perl:
 # $_ = "x"; BEGIN { 1 } /x/ and print "m\n" prints m, and
 # grep { 1 } /(x)/ is the list of the match's groups.
-TODO: {
-	local $TODO = 'PCL §56: a / after a statement block is lexed as a division';
+# a match after a BEGIN block
+test_document 'BEGIN { 1 } /x/ and print;', q{
+	Statement::Scheduled
+	    Token::Word                BEGIN
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Regexp::Match       /x/
+	    Token::Operator                and
+	    Token::Word                    print
+	    Token::Structure               ;
+};
 
-	# a match after a BEGIN block
-	test_document 'BEGIN { 1 } /x/ and print;', q{
-		Statement::Scheduled
-		    Token::Word                BEGIN
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		Statement
-		    Token::Regexp::Match       /x/
-		    Token::Operator                and
-		    Token::Word                    print
-		    Token::Structure               ;
-	};
+# a match after a bare block
+test_document '{ 1 } /x/ and print;', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Regexp::Match       /x/
+	    Token::Operator                and
+	    Token::Word                    print
+	    Token::Structure               ;
+};
 
-	# a match after a bare block
-	test_document '{ 1 } /x/ and print;', q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		Statement
-		    Token::Regexp::Match       /x/
-		    Token::Operator                and
-		    Token::Word                    print
-		    Token::Structure               ;
-	};
-
-	# a match after a grep block
-	test_statement '@a = grep { 1 } /(x)/;', q{
-		Token::Symbol          @a
-		Token::Operator            =
-		Token::Word                grep
-		Structure::Block
-		    Token::Structure       {
-		    Statement
-		        Token::Number          1
-		    Token::Structure       }
-		Token::Regexp::Match       /(x)/
-		Token::Structure           ;
-	};
-}
+# a match after a grep block
+test_statement '@a = grep { 1 } /(x)/;', q{
+	Token::Symbol          @a
+	Token::Operator            =
+	Token::Word                grep
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Number          1
+	    Token::Structure       }
+	Token::Regexp::Match       /(x)/
+	Token::Structure           ;
+};
 
 # The controls: after a subscript, a dereference block and an anonymous sub
 # a / divides.
