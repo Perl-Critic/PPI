@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 197 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 200 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -3170,4 +3170,146 @@ test_statement 'my $y = $c ? print $x : 1;', q{
 	    Token::Operator           :
 	    Token::Number             1
 	    Token::Structure          ;
+};
+
+# §18, the rest of the shape: perl's try (5.34) takes catch, and from 5.36
+# finally, as ONE self-terminating statement -- `try BLOCK catch (VAR) BLOCK
+# finally BLOCK` -- and Syntax::Keyword::Try also allows `try BLOCK finally
+# BLOCK`.  The finally block belongs to the Statement::Compound, and the
+# statement after it is a statement of its own.
+TODO: {
+	local $TODO = 'PCL §18: finally { … } is not part of the try statement —'
+	  . ' and eats the next one';
+
+	# try/catch/finally is one Statement::Compound, the next statement its own
+	test_document q{
+		use feature 'try';
+		try { a() } catch ($e) { b() } finally { c() }
+		d();
+	}, q{
+		Statement::Include
+		    Token::Word                       use
+		    Token::Word                           feature
+		    Token::Quote::Single                  'try'
+		    Token::Structure                      ;
+		Statement::Compound
+		    Token::Word                       try
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       a
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		    Token::Word                           catch
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Symbol                     $e
+		        Token::Structure                  )
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       b
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		    Token::Word                           finally
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       c
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       d
+		    Structure::List
+		        Token::Structure                  (
+		        Token::Structure                  )
+		    Token::Structure                      ;
+	};
+
+	# try/finally (Syntax::Keyword::Try) is one Statement::Compound
+	test_document q{
+		use Syntax::Keyword::Try;
+		try { a() } finally { c() }
+		d();
+	}, q{
+		Statement::Include
+		    Token::Word                       use
+		    Token::Word                           Syntax::Keyword::Try
+		    Token::Structure                      ;
+		Statement::Compound
+		    Token::Word                       try
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       a
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		    Token::Word                           finally
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Word                       c
+		            Structure::List
+		                Token::Structure                  (
+		                Token::Structure                  )
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       d
+		    Structure::List
+		        Token::Structure                  (
+		        Token::Structure                  )
+		    Token::Structure                      ;
+	};
+}
+
+# try/catch without finally ends at its block (control)
+test_document q{
+	use feature 'try';
+	try { a() } catch ($e) { b() }
+	d();
+}, q{
+	Statement::Include
+	    Token::Word                       use
+	    Token::Word                           feature
+	    Token::Quote::Single                  'try'
+	    Token::Structure                      ;
+	Statement::Compound
+	    Token::Word                       try
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Word                       a
+	            Structure::List
+	                Token::Structure                  (
+	                Token::Structure                  )
+	        Token::Structure                  }
+	    Token::Word                           catch
+	    Structure::List
+	        Token::Structure                  (
+	        Statement::Expression
+	            Token::Symbol                     $e
+	        Token::Structure                  )
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Word                       b
+	            Structure::List
+	                Token::Structure                  (
+	                Token::Structure                  )
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       d
+	    Structure::List
+	        Token::Structure                  (
+	        Token::Structure                  )
+	    Token::Structure                      ;
 };
