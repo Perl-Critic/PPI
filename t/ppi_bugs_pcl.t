@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 179 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 184 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2853,4 +2853,129 @@ test_statement '*X = *::foo;', q{
 	Token::Operator       =
 	Token::Symbol         *::foo
 	Token::Structure      ;
+};
+
+# §32, the siblings: $, and $= take the same wrong branch as $) once the
+# signatures feature is on (perl: $, is the output field separator, $= the
+# page length).  A nameless parameter is a $ followed by ) , or = INSIDE a
+# signature, and only there.
+TODO: {
+	local $TODO = 'PCL §32: $, and $= are split into Symbol:$ and an Operator'
+	  . ' ANYWHERE once the signatures feature is on';
+
+	# Magic=$, under the signatures feature is one Magic
+	test_document q{
+		use v5.36;
+		my $s = $,;
+	}, q{
+		Statement::Include
+		    Token::Word                 use
+		    Token::Number::Version          v5.36
+		    Token::Structure                ;
+		Statement::Variable
+		    Token::Word                 my
+		    Token::Symbol                   $s
+		    Token::Operator                 =
+		    Token::Magic                    $,
+		    Token::Structure                ;
+	};
+
+	# Magic=$= under the signatures feature is one Magic
+	test_document q{
+		use v5.36;
+		print $=;
+	}, q{
+		Statement::Include
+		    Token::Word                 use
+		    Token::Number::Version          v5.36
+		    Token::Structure                ;
+		Statement
+		    Token::Word                 print
+		    Token::Magic                    $=
+		    Token::Structure                ;
+	};
+}
+
+# The controls: nameless parameters in a named sub's, an anonymous sub's and
+# an attributed sub's signature stay a $ Symbol.
+# a nameless parameter stays a $ Symbol (control)
+test_document q{
+	use v5.36;
+	sub f ($, $y) { 1 }
+}, q{
+	Statement::Include
+	    Token::Word                    use
+	    Token::Number::Version             v5.36
+	    Token::Structure                   ;
+	Statement::Sub
+	    Token::Word                    sub
+	    Token::Word                        f
+	    Structure::Signature
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $
+	            Token::Operator                ,
+	            Token::Symbol                  $y
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+};
+
+# a nameless parameter stays a $ Symbol (control)
+test_document q{
+	use v5.36;
+	my $c = sub ($) { 1 };
+}, q{
+	Statement::Include
+	    Token::Word                    use
+	    Token::Number::Version             v5.36
+	    Token::Structure                   ;
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $c
+	    Token::Operator                    =
+	    Token::Word                        sub
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
+
+# a nameless parameter stays a $ Symbol (control)
+test_document q{
+	use v5.36;
+	sub g :prototype($) ($x, $=) { 1 }
+}, q{
+	Statement::Include
+	    Token::Word                    use
+	    Token::Number::Version             v5.36
+	    Token::Structure                   ;
+	Statement::Sub
+	    Token::Word                    sub
+	    Token::Word                        g
+	    Token::Operator                    :
+	    Token::Attribute                   prototype($)
+	    Structure::Signature
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $x
+	            Token::Operator                ,
+	            Token::Symbol                  $
+	            Token::Operator                =
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
 };
