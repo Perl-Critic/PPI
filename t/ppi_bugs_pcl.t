@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 177 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 179 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2834,5 +2834,23 @@ test_statement 'foo *-1;', q{
 	Token::Word       foo
 	Token::Operator       *
 	Token::Number         -1
+	Token::Structure      ;
+};
+
+# §26, the colon: $: names a scalar, so *: is a glob, while *::foo stays the
+# glob main::foo.
+# *: is one glob
+test_statement '*X = *:;', q{
+	Token::Symbol     *X
+	Token::Operator       =
+	Token::Symbol         *:
+	Token::Structure      ;
+};
+
+# *::foo stays one glob (control)
+test_statement '*X = *::foo;', q{
+	Token::Symbol     *X
+	Token::Operator       =
+	Token::Symbol         *::foo
 	Token::Structure      ;
 };
