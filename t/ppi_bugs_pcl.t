@@ -1240,33 +1240,25 @@ test_statement 'my $z = length("abc") - length("a");', q{
 # PPI::Token::Symbol's name is word-bounded, so only `*word` is a Symbol; the
 # rest arrive as Operator('*') + Operator/Number.  Same class as bug 24
 # (`@?` → Cast + Operator), one sigil over.
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
-	test_document 'our %X; *X = *-;', q{
-		Statement::Variable
-		    Token::Word           our
-		    Token::Symbol             %X
-		    Token::Structure          ;
-		Statement
-		    Token::Symbol         *X
-		    Token::Operator           =
-		    Token::Symbol             *-
-		    Token::Structure          ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
-	test_statement 'local *a = *1;', q{
-		Statement::Variable
-		    Token::Word           local
-		    Token::Symbol             *a
-		    Token::Operator           =
-		    Token::Symbol             *1
-		    Token::Structure          ;
-	};
-}
+test_document 'our %X; *X = *-;', q{
+	Statement::Variable
+	    Token::Word           our
+	    Token::Symbol             %X
+	    Token::Structure          ;
+	Statement
+	    Token::Symbol         *X
+	    Token::Operator           =
+	    Token::Symbol             *-
+	    Token::Structure          ;
+};
+test_statement 'local *a = *1;', q{
+	Statement::Variable
+	    Token::Word           local
+	    Token::Symbol             *a
+	    Token::Operator           =
+	    Token::Symbol             *1
+	    Token::Structure          ;
+};
 
 # Two more spellings of the same bug.  `*^R` is perl's caret convention for the
 # glob named chr(18) — the one `$^R` reads — so it is three tokens, not two:
@@ -1277,30 +1269,22 @@ TODO: {
 # and `*]` (t/op/tie_fetch_count.t:189) is the glob whose scalar slot is `$]`,
 # where PPI hands the bracket over as a Token::Structure parked in a
 # PPI::Statement::UnmatchedBrace.
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
-	test_statement '*^R = *g;', q{
-		Token::Symbol     *^R
-		Token::Operator       =
-		Token::Symbol         *g
-		Token::Structure      ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
-	test_statement 'tie my $v => "main", *];', q{
-		Token::Word           tie
-		Token::Word               my
-		Token::Symbol             $v
-		Token::Operator           =>
-		Token::Quote::Double      "main"
-		Token::Operator           ,
-		Token::Symbol             *]
-		Token::Structure          ;
-	};
-}
+test_statement '*^R = *g;', q{
+	Token::Symbol     *^R
+	Token::Operator       =
+	Token::Symbol         *g
+	Token::Structure      ;
+};
+test_statement 'tie my $v => "main", *];', q{
+	Token::Word           tie
+	Token::Word               my
+	Token::Symbol             $v
+	Token::Operator           =>
+	Token::Quote::Double      "main"
+	Token::Operator           ,
+	Token::Symbol             *]
+	Token::Structure          ;
+};
 
 # And the SIGIL spelling, where NEITHER token is an Operator: `$@` is a
 # variable, so `*@` is the glob that holds it — but `@` is also a sigil, so PPI
@@ -1309,16 +1293,12 @@ TODO: {
 #   $ perl -e 'eval { die "b\n" }; { local *@; } print "kept=[$@]"'
 #   kept=[b
 #   ]
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
-	test_statement 'local *@;', q{
-		Statement::Variable
-		    Token::Word           local
-		    Token::Symbol             *@
-		    Token::Structure          ;
-	};
-}
+test_statement 'local *@;', q{
+	Statement::Variable
+	    Token::Word           local
+	    Token::Symbol             *@
+	    Token::Structure          ;
+};
 
 # ── Bug 27: ->symbol answers `%x` for the `$x` in `*$x{SLOT}` ────────────────
 # NOT a mis-tokenization — the token stream for `*$x{SCALAR}` is right
@@ -2787,47 +2767,42 @@ test_statement 'my $s = sub { 1 } / 2;', q{
 
 # §26, more positions of the same bug: after return and local, and in a
 # list (the five rows above are after = and at the start).
-TODO: {
-	local $TODO = 'PCL §26: A glob whose NAME is punctuation or a digit run is'
-	  . ' split into two operators';
+# *! after return is one glob
+test_statement 'return *!;', q{
+	Statement::Break
+	    Token::Word           return
+	    Token::Symbol             *!
+	    Token::Structure          ;
+};
 
-	# *! after return is one glob
-	test_statement 'return *!;', q{
-		Statement::Break
-		    Token::Word           return
-		    Token::Symbol             *!
-		    Token::Structure          ;
-	};
+# *12 after local is one glob
+test_statement 'local *12 = sub { 1 };', q{
+	Statement::Variable
+	    Token::Word                local
+	    Token::Symbol                  *12
+	    Token::Operator                =
+	    Token::Word                    sub
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Structure               ;
+};
 
-	# *12 after local is one glob
-	test_statement 'local *12 = sub { 1 };', q{
-		Statement::Variable
-		    Token::Word                local
-		    Token::Symbol                  *12
-		    Token::Operator                =
-		    Token::Word                    sub
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-		    Token::Structure               ;
-	};
-
-	# *- and *+ in a list are globs
-	test_statement '@a = (*-, *+);', q{
-		Token::Symbol              @a
-		Token::Operator                =
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Symbol              *-
-		        Token::Operator            ,
-		        Token::Symbol              *+
-		    Token::Structure           )
-		Token::Structure               ;
-	};
-}
+# *- and *+ in a list are globs
+test_statement '@a = (*-, *+);', q{
+	Token::Symbol              @a
+	Token::Operator                =
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Symbol              *-
+	        Token::Operator            ,
+	        Token::Symbol              *+
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
 # The controls: after a term a * multiplies, *$g is a glob dereference, and
 # after an unknown word the existing guess stays.
