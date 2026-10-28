@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 230 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 240 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -3793,3 +3793,207 @@ sub compound_types {
 	my $doc = PPI::Document->new( \$_[0] ) or return;
 	return map { $_->type } @{ $doc->find('PPI::Statement::Compound') || [] };
 }
+
+# §17 §36, the rest of the family: a [ or { right after a term subscripts
+# it -- perl reads a dereference block (${$r}[0], ${a}[1], @{$r}[0, 1],
+# %{$r}{'a'}) and a key/value slice (%h{'a'}, %a[0, 1]) the way it reads
+# $a[1] and @h{'a'}.  The brackets are a Structure::Subscript.
+TODO: {
+	local $TODO = 'PCL §36: The [i] of a braced element ${name}[i] is lexed as'
+	  . ' an anonymous-array CONSTRUCTOR';
+
+	# the last [...  is a Structure::Subscript (§36)
+	test_statement 'my $v = ${a}[1];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $v
+		    Token::Operator                    =
+		    Token::Cast                        $
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Word                    a
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §17: A SUBSCRIPT after a deref or a KV slice is'
+	  . ' structured as something else';
+
+	# the last [...  is a Structure::Subscript (§17)
+	test_statement 'my @v = @{$r}[0, 1];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @v
+		    Token::Operator                    =
+		    Token::Cast                        @
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Symbol                  $r
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  0
+		            Token::Operator                ,
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+
+	# the last [...  is a Structure::Subscript (§17)
+	test_statement 'my %v = %{$r}[0, 1];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      %v
+		    Token::Operator                    =
+		    Token::Cast                        %
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Symbol                  $r
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  0
+		            Token::Operator                ,
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+
+	# the last {...  is a Structure::Subscript (§17)
+	test_statement 'my %v = %{$r}{"a", "b"};', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         %v
+		    Token::Operator                       =
+		    Token::Cast                           %
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Symbol                     $r
+		        Token::Structure                  }
+		    Structure::Subscript
+		        Token::Structure                  {
+		        Statement::Expression
+		            Token::Quote::Double              "a"
+		            Token::Operator                   ,
+		            Token::Quote::Double              "b"
+		        Token::Structure                  }
+		    Token::Structure                      ;
+	};
+
+	# the last {...  is a Structure::Subscript (§17)
+	test_statement 'my %v = %h{"a", "b"};', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         %v
+		    Token::Operator                       =
+		    Token::Symbol                         %h
+		    Structure::Subscript
+		        Token::Structure                  {
+		        Statement::Expression
+		            Token::Quote::Double              "a"
+		            Token::Operator                   ,
+		            Token::Quote::Double              "b"
+		        Token::Structure                  }
+		    Token::Structure                      ;
+	};
+
+	# the last [...  is a Structure::Subscript (§17)
+	test_statement 'my %v = %a[0, 1];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      %v
+		    Token::Operator                    =
+		    Token::Symbol                      %a
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  0
+		            Token::Operator                ,
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+}
+
+# after a block filehandle a [ is an anonymous array (control)
+test_statement 'print {$fh} [1];', q{
+	Token::Word             print
+	Structure::Block
+	    Token::Structure        {
+	    Statement
+	        Token::Symbol           $fh
+	    Token::Structure        }
+	Structure::Constructor
+	    Token::Structure        [
+	    Statement
+	        Token::Number           1
+	    Token::Structure        ]
+	Token::Structure            ;
+};
+
+# ${$r}{a} is a Subscript (control)
+test_statement 'my $v = ${$r}{a};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $v
+	    Token::Operator                    =
+	    Token::Cast                        $
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Symbol                  $r
+	        Token::Structure               }
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
+
+# @h{...} is a Subscript (control)
+test_statement 'my @v = @h{"a", "b"};', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         @v
+	    Token::Operator                       =
+	    Token::Symbol                         @h
+	    Structure::Subscript
+	        Token::Structure                  {
+	        Statement::Expression
+	            Token::Quote::Double              "a"
+	            Token::Operator                   ,
+	            Token::Quote::Double              "b"
+	        Token::Structure                  }
+	    Token::Structure                      ;
+};
+
+# %$r{...} is a Subscript (control)
+test_statement 'my %v = %$r{"a", "b"};', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         %v
+	    Token::Operator                       =
+	    Token::Cast                           %
+	    Token::Symbol                         $r
+	    Structure::Subscript
+	        Token::Structure                  {
+	        Statement::Expression
+	            Token::Quote::Double              "a"
+	            Token::Operator                   ,
+	            Token::Quote::Double              "b"
+	        Token::Structure                  }
+	    Token::Structure                      ;
+};
