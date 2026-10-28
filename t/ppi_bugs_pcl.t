@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 184 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 193 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -2965,4 +2965,153 @@ test_document q{
 	        Statement
 	            Token::Number                  1
 	        Token::Structure               }
+};
+
+# §7 and §8, more shapes.  perl reads a word before a colon as a LABEL only
+# where it expects a statement (toke.c's XSTATE), and the colon after a
+# declared variable or list introduces the declaration's attributes.
+TODO: {
+	local $TODO = 'PCL §7/§8: an attribute is lexed as a label or a word';
+
+	# an anonymous sub in a list takes an attribute, not a label
+	test_statement 'my @a = (sub :lvalue { 1 });', q{
+		Statement::Variable
+		    Token::Word                        my
+		    Token::Symbol                          @a
+		    Token::Operator                        =
+		    Structure::List
+		        Token::Structure                   (
+		        Statement
+		            Token::Word                        sub
+		            Token::Operator                    :
+		            Token::Attribute                   lvalue
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      1
+		                Token::Structure                   }
+		        Token::Structure                   )
+		    Token::Structure                       ;
+	};
+
+	# an anonymous sub in a list takes a spaced attribute
+	test_statement 'my @s = (sub : lvalue { 1 });', q{
+		Statement::Variable
+		    Token::Word                        my
+		    Token::Symbol                          @s
+		    Token::Operator                        =
+		    Structure::List
+		        Token::Structure                   (
+		        Statement
+		            Token::Word                        sub
+		            Token::Operator                    :
+		            Token::Attribute                   lvalue
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      1
+		                Token::Structure                   }
+		        Token::Structure                   )
+		    Token::Structure                       ;
+	};
+
+	# a declared list takes an attribute (perl 5.28 removed `unique` and
+	# rejects it by name, as an attribute)
+	test_statement 'our ($p, $q) : unique;', q{
+		Statement::Variable
+		    Token::Word                    our
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  $p
+		            Token::Operator                ,
+		            Token::Symbol                  $q
+		        Token::Structure               )
+		    Token::Operator                    :
+		    Token::Attribute                   unique
+		    Token::Structure                   ;
+	};
+
+	# a state variable takes an attribute
+	test_statement 'state $n :shared = 0;', q{
+		Statement::Variable
+		    Token::Word           state
+		    Token::Symbol             $n
+		    Token::Operator           :
+		    Token::Attribute          shared
+		    Token::Operator           =
+		    Token::Number             0
+		    Token::Structure          ;
+	};
+}
+
+# The controls: labels at the start of a statement, after a block and after
+# another label, and the colon of a ternary.
+# a label at the start of the document (control)
+test_statement 'LINE: for (1) { 1 }', q{
+	Statement::Compound
+	    Token::Label               LINE:
+	    Token::Word                    for
+	    Structure::List
+	        Token::Structure           (
+	        Statement
+	            Token::Number              1
+	        Token::Structure           )
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
+
+# a label after a block (control)
+test_document '{ 1 } NEXT: 1;', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement::Compound
+	    Token::Label               NEXT:
+	Statement
+	    Token::Number              1
+	    Token::Structure               ;
+};
+
+# a label after a label (control)
+test_document 'A: B: 1;', q{
+	Statement::Compound
+	    Token::Label          A:
+	Statement::Compound
+	    Token::Label          B:
+	Statement
+	    Token::Number         1
+	    Token::Structure          ;
+};
+
+# the colon of a ternary (control)
+test_statement '$x = $c ? $a : $b;', q{
+	Token::Symbol     $x
+	Token::Operator       =
+	Token::Symbol         $c
+	Token::Operator       ?
+	Token::Symbol         $a
+	Token::Operator       :
+	Token::Symbol         $b
+	Token::Structure      ;
+};
+
+# a word in a ternary is no label (control)
+test_statement 'my $y = $c ? foo : bar;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $y
+	    Token::Operator           =
+	    Token::Symbol             $c
+	    Token::Operator           ?
+	    Token::Word               foo
+	    Token::Operator           :
+	    Token::Word               bar
+	    Token::Structure          ;
 };
