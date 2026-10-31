@@ -4450,9 +4450,7 @@ test_statement '$w = do { 1 } < 2;', q{
 # and a lexer that changes how `defer {` and `class NAME` lex has to know
 # they are on.  perl: use feature 'defer'; defer { print "b\n" } print "a\n"
 # prints a then b.  Neither is in a version bundle.
-TODO: {
-	local $TODO =
-	  'PCL §20: use feature and use experimental do not enable defer and class';
+{
 	is feature_mods(q{use feature 'defer';})->{defer}, 'perl',
 	  q{use feature 'defer'; enables defer};
 	is feature_mods(q{use experimental 'defer';})->{defer}, 'perl',
