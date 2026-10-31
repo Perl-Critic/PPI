@@ -4190,31 +4190,26 @@ TODO: {
 # §41 -- an empty package segment is part of the name (toke.c scan_word6,
 # called scan_word from perl 5.42 on):
 # `sub foo::::bar { 7 } print foo::::bar()` prints 7.
-TODO: {
-	local $TODO =
-	  'PCL §41: a name with an empty package segment is split into two Words';
+# foo::::bar is one Word
+test_statement 'sub foo::::bar { 7 }', q{
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    foo::::bar
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              7
+	        Token::Structure           }
+};
 
-	# foo::::bar is one Word
-	test_statement 'sub foo::::bar { 7 }', q{
-		Statement::Sub
-		    Token::Word                sub
-		    Token::Word                    foo::::bar
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              7
-		        Token::Structure           }
-	};
-
-	# foo::::bar is one Word
-	test_statement 'foo::::bar();', q{
-		Token::Word           foo::::bar
-		Structure::List
-		    Token::Structure      (
-		    Token::Structure      )
-		Token::Structure          ;
-	};
-}
+# foo::::bar is one Word
+test_statement 'foo::::bar();', q{
+	Token::Word           foo::::bar
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Structure          ;
+};
 
 # §42 -- a here-doc introduced inside a quote-like body takes its body
 # from the lines after the statement, as anywhere else:
