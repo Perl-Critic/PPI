@@ -4770,33 +4770,28 @@ test_statement 'my @u = map { lc($_) => 1 } @x;', q{
 # §51 -- a bare block is a loop that runs once, so it takes a continue
 # block (perly.y: block cont): `{ $n++ } continue { $n += 10 }` is one
 # statement, and the statement after it is its own.
-TODO: {
-	local $TODO =
-	  'PCL §51: the continue of a bare block starts a new statement';
-
-	# a bare block with a continue block is one compound statement
-	test_document '{ $n++ } continue { $n += 10 } print "$n\n";', q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Symbol                $n
-		            Token::Operator                  ++
-		        Token::Structure             }
-		    Token::Word                      continue
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Symbol                $n
-		            Token::Operator                  +=
-		            Token::Number                    10
-		        Token::Structure             }
-		Statement
-		    Token::Word                  print
-		    Token::Quote::Double             "$n\n"
-		    Token::Structure                 ;
-	};
-}
+# a bare block with a continue block is one compound statement
+test_document '{ $n++ } continue { $n += 10 } print "$n\n";', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Symbol                $n
+	            Token::Operator                  ++
+	        Token::Structure             }
+	    Token::Word                      continue
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Symbol                $n
+	            Token::Operator                  +=
+	            Token::Number                    10
+	        Token::Structure             }
+	Statement
+	    Token::Word                  print
+	    Token::Quote::Double             "$n\n"
+	    Token::Structure                 ;
+};
 
 # §52 -- under the defer feature (perl 5.36) `defer BLOCK` is a statement
 # that ends at its block: the print after it is the next statement.
