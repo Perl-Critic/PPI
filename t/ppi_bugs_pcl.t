@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 264 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 265 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4347,3 +4347,28 @@ TODO: {
 	};
 }
 
+# §47 -- `WORD :` inside a ternary's middle operand is a word and the
+# colon, never a label (a label only where a statement starts):
+# `my $c = 0 ? ref shift : shift` is the second shift.
+# 0 ? ref shift : shift: no label in a ternary
+test_statement 'sub f { my $c = 0 ? ref shift : shift; $c }', q{
+	Statement::Sub
+	    Token::Word                   sub
+	    Token::Word                       f
+	    Structure::Block
+	        Token::Structure              {
+	        Statement::Variable
+	            Token::Word                   my
+	            Token::Symbol                     $c
+	            Token::Operator                   =
+	            Token::Number                     0
+	            Token::Operator                   ?
+	            Token::Word                       ref
+	            Token::Word                       shift
+	            Token::Operator                   :
+	            Token::Word                       shift
+	            Token::Structure                  ;
+	        Statement
+	            Token::Symbol                 $c
+	        Token::Structure              }
+};
