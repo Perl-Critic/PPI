@@ -30,9 +30,7 @@ AFTER_A_TERM: {
 	];
 }
 
-TODO: {
-	local $TODO = 'a <...> after a builtin that takes an operand, or after'
-	  . ' an operator, is read as less-than';
+WHERE_A_TERM_IS_EXPECTED: {
 
 	# perl: unlink glob('tmp/*');
 	significant_tokens_are 'unlink <tmp/*>;', [    #

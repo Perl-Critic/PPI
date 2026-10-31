@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- parse <...> as a readline or glob after a builtin that takes an
+	  operand and after an operator, as in unlink <tmp/*> and $ok ? <$f>,
+	  instead of as comparisons that can swallow the next statements
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where
