@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 275 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 295 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4465,4 +4465,457 @@ sub feature_mods {
 	my $doc = PPI::Document->new( \$_[0] ) or return {};
 	my ($include) = @{ $doc->find('PPI::Statement::Include') || [] };
 	return $include && $include->feature_mods || {};
+}
+
+# §48-§54, §57 -- the Lexer's structure rows found by PCL's expect-state
+# checker.  A bracket's class is perl's lexer state at the bracket (toke.c
+# yylex): after a term (XOPERATOR) a [ or { subscripts it; where a term is
+# expected (XTERM) a { is an anonymous hash; a block that perl's grammar
+# continues (continue) or ends (defer, class) decides the next statement.
+
+# §48 -- a LIST SLICE: after the ) of a list or a qw() the lexer expects an
+# operator (toke.c yyl_rightparen TERM), so the [ subscripts the list:
+# `print +(10, 20)[1]` prints 20.
+TODO: {
+	local $TODO = 'PCL §48: the [ of a list slice is a Constructor';
+
+	# the [ of the list slice is a Subscript
+	test_statement 'my @x = (1, 2, 3)[1];', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @x
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  1
+		            Token::Operator                ,
+		            Token::Number                  2
+		            Token::Operator                ,
+		            Token::Number                  3
+		        Token::Structure               )
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               ]
+		    Token::Structure                   ;
+	};
+
+	# the [ of the list slice is a Subscript
+	test_statement 'print qw(a b c)[1];', q{
+		Token::Word                print
+		Token::QuoteLike::Words        qw(a b c)
+		Structure::Subscript
+		    Token::Structure           [
+		    Statement::Expression
+		        Token::Number              1
+		    Token::Structure           ]
+		Token::Structure               ;
+	};
+
+	# the [ of the list slice is a Subscript
+	test_statement 'my ($p) = (sort { $b <=> $a } @a)[0];', q{
+		Statement::Variable
+		    Token::Word                          my
+		    Structure::List
+		        Token::Structure                     (
+		        Statement::Expression
+		            Token::Symbol                        $p
+		        Token::Structure                     )
+		    Token::Operator                          =
+		    Structure::List
+		        Token::Structure                     (
+		        Statement::Expression
+		            Token::Word                          sort
+		            Structure::Block
+		                Token::Structure                     {
+		                Statement
+		                    Token::Symbol                        $b
+		                    Token::Operator                          <=>
+		                    Token::Symbol                            $a
+		                Token::Structure                     }
+		            Token::Symbol                        @a
+		        Token::Structure                     )
+		    Structure::Subscript
+		        Token::Structure                     [
+		        Statement::Expression
+		            Token::Number                        0
+		        Token::Structure                     ]
+		    Token::Structure                         ;
+	};
+}
+
+# an anonymous array (control)
+test_statement 'my $r = [1];', q{
+	Statement::Variable
+	    Token::Word                 my
+	    Token::Symbol                   $r
+	    Token::Operator                 =
+	    Structure::Constructor
+	        Token::Structure            [
+	        Statement
+	            Token::Number               1
+	        Token::Structure            ]
+	    Token::Structure                ;
+};
+
+# an anonymous array (control)
+test_statement 'foo([1, 2]);', q{
+	Token::Word                      foo
+	Structure::List
+	    Token::Structure                 (
+	    Statement
+	        Structure::Constructor
+	            Token::Structure                 [
+	            Statement
+	                Token::Number                    1
+	                Token::Operator                  ,
+	                Token::Number                    2
+	            Token::Structure                 ]
+	    Token::Structure                 )
+	Token::Structure                     ;
+};
+
+# §49 §57 -- a GLOB SLOT: *NAME is a complete term, so the { after it
+# subscripts the glob (toke.c yyl_leftcurly under XOPERATOR):
+# `*STDOUT{IO}`, `*x{HASH}`, `*main::f{CODE}`.
+TODO: {
+	local $TODO = 'PCL §49: the {SLOT} of a glob is a Block';
+
+	# the braces after the glob are Subscripts
+	test_statement 'print ref(*STDOUT{IO});', q{
+		Token::Word                        print
+		Token::Word                            ref
+		Structure::List
+		    Token::Structure                   (
+		    Statement::Expression
+		        Token::Symbol                      *STDOUT
+		        Structure::Subscript
+		            Token::Structure                   {
+		            Statement::Expression
+		                Token::Word                        IO
+		            Token::Structure                   }
+		    Token::Structure                   )
+		Token::Structure                       ;
+	};
+
+	# the braces after the glob are Subscripts
+	test_statement 'my $h = *x{HASH};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $h
+		    Token::Operator                    =
+		    Token::Symbol                      *x
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    HASH
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the braces after the glob are Subscripts
+	test_statement 'my $c = *main::f{CODE};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $c
+		    Token::Operator                    =
+		    Token::Symbol                      *main::f
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    CODE
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the braces after the glob are Subscripts
+	test_statement 'my $v = *x{HASH}{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $v
+		    Token::Operator                    =
+		    Token::Symbol                      *x
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    HASH
+		        Token::Structure               }
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+}
+
+# *$g{SCALAR} is a Subscript (control)
+test_statement 'my $s = *$g{SCALAR};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $s
+	    Token::Operator                    =
+	    Token::Cast                        *
+	    Token::Symbol                      $g
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    SCALAR
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
+
+# §50 -- where a term is expected a { is an anonymous hash: after die or
+# exists (toke.c XTERM), and after map / grep when the first thing inside
+# is a word or a string followed by a comma or => (the XREF look-ahead):
+# `map {a => $_}, 1, 2` returns two hashes.
+TODO: {
+	local $TODO =
+	  'PCL §50: an anonymous hash after a list operator or exists is a Block';
+
+	# the first { is an anonymous hash
+	test_statement 'die { code => 42 };', q{
+		Token::Word                die
+		Structure::Constructor
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                code
+		        Token::Operator            =>
+		        Token::Number              42
+		    Token::Structure           }
+		Token::Structure               ;
+	};
+
+	# the first { is an anonymous hash
+	test_statement 'print exists { k => undef }->{k};', q{
+		Token::Word                print
+		Token::Word                    exists
+		Structure::Constructor
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                k
+		        Token::Operator            =>
+		        Token::Word                undef
+		    Token::Structure           }
+		Token::Operator                ->
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                k
+		    Token::Structure           }
+		Token::Structure               ;
+	};
+
+	# the first { is an anonymous hash
+	test_statement 'my @r = map {a => $_}, 1, 2;', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @r
+		    Token::Operator                    =
+		    Token::Word                        map
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Magic                   $_
+		        Token::Structure               }
+		    Token::Operator                    ,
+		    Token::Number                      1
+		    Token::Operator                    ,
+		    Token::Number                      2
+		    Token::Structure                   ;
+	};
+}
+
+# a map block (control)
+test_statement 'my @t = map { $_ => 1 } @x;', q{
+	Statement::Variable
+	    Token::Word                  my
+	    Token::Symbol                    @t
+	    Token::Operator                  =
+	    Token::Word                      map
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Magic                 $_
+	            Token::Operator                  =>
+	            Token::Number                    1
+	        Token::Structure             }
+	    Token::Symbol                    @x
+	    Token::Structure                 ;
+};
+
+# a map block (control)
+test_statement 'my @u = map { lc($_) => 1 } @x;', q{
+	Statement::Variable
+	    Token::Word                            my
+	    Token::Symbol                              @u
+	    Token::Operator                            =
+	    Token::Word                                map
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement
+	            Token::Word                            lc
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Magic                           $_
+	                Token::Structure                       )
+	            Token::Operator                            =>
+	            Token::Number                              1
+	        Token::Structure                       }
+	    Token::Symbol                              @x
+	    Token::Structure                           ;
+};
+
+# §51 -- a bare block is a loop that runs once, so it takes a continue
+# block (perly.y: block cont): `{ $n++ } continue { $n += 10 }` is one
+# statement, and the statement after it is its own.
+TODO: {
+	local $TODO =
+	  'PCL §51: the continue of a bare block starts a new statement';
+
+	# a bare block with a continue block is one compound statement
+	test_document '{ $n++ } continue { $n += 10 } print "$n\n";', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Symbol                $n
+		            Token::Operator                  ++
+		        Token::Structure             }
+		    Token::Word                      continue
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Symbol                $n
+		            Token::Operator                  +=
+		            Token::Number                    10
+		        Token::Structure             }
+		Statement
+		    Token::Word                  print
+		    Token::Quote::Double             "$n\n"
+		    Token::Structure                 ;
+	};
+}
+
+# §52 -- under the defer feature (perl 5.36) `defer BLOCK` is a statement
+# that ends at its block: the print after it is the next statement.
+TODO: {
+	local $TODO = 'PCL §52: defer BLOCK swallows the next statement';
+	test_document
+	  "use feature 'defer'; { defer { print \"b\\n\" } print \"a\\n\"; }", q{
+		Statement::Include
+		    Token::Word                               use
+		    Token::Word                                   feature
+		    Token::Quote::Single                          'defer'
+		    Token::Structure                              ;
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure                          {
+		        Statement::Compound
+		            Token::Word                               defer
+		            Structure::Block
+		                Token::Structure                          {
+		                Statement
+		                    Token::Word                               print
+		                    Token::Quote::Double                          "b\n"
+		                Token::Structure                          }
+		        Statement
+		            Token::Word                               print
+		            Token::Quote::Double                          "a\n"
+		            Token::Structure                              ;
+		        Token::Structure                          }
+	};
+}
+
+# §53 -- the class feature (perl 5.38): `class NAME BLOCK`, `method NAME
+# BLOCK` and `ADJUST BLOCK` are statements that end at their block,
+# `field` is a statement of its own, and the colon of `class NAME
+# :isa(PARENT)` starts an attribute, not a label (PPI reads `:isa(PARENT)`
+# as an operator, a word and a list).
+TODO: {
+	local $TODO = 'PCL §53: the class syntax builds no statements of its own';
+
+	# class NAME BLOCK ends at its block
+	test_document
+"use feature 'class'; class P { field \$v = 1; method get { \$v } } print P->new->get;",
+	  q{
+		Statement::Include
+		    Token::Word                        use
+		    Token::Word                            feature
+		    Token::Quote::Single                   'class'
+		    Token::Structure                       ;
+		Statement::Package
+		    Token::Word                        class
+		    Token::Word                            P
+		    Structure::Block
+		        Token::Structure                   {
+		        Statement::Variable
+		            Token::Word                        field
+		            Token::Symbol                          $v
+		            Token::Operator                        =
+		            Token::Number                          1
+		            Token::Structure                       ;
+		        Statement::Sub
+		            Token::Word                        method
+		            Token::Word                            get
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Symbol                      $v
+		                Token::Structure                   }
+		        Token::Structure                   }
+		Statement
+		    Token::Word                        print
+		    Token::Word                            P
+		    Token::Operator                        ->
+		    Token::Word                            new
+		    Token::Operator                        ->
+		    Token::Word                            get
+		    Token::Structure                       ;
+	};
+
+	# class NAME :isa(P): a class statement, and no label
+	test_document q{use feature 'class'; class Q :isa(P);}, q{
+		Statement::Include
+		    Token::Word                    use
+		    Token::Word                        feature
+		    Token::Quote::Single               'class'
+		    Token::Structure                   ;
+		Statement::Package
+		    Token::Word                    class
+		    Token::Word                        Q
+		    Token::Operator                    :
+		    Token::Word                        isa
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Word                    P
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+}
+
+# §54 -- `*{EXPR}` names a glob through a dereference block (toke.c
+# yyl_star: the cast's block is a block), also as require's argument.
+TODO: {
+	local $TODO =
+	  'PCL §54: the block of a glob cast after require is a Constructor';
+
+	# require *{"..."}: the dereference block is a Block
+	test_statement 'require *{"\0a"};', q{
+		Statement::Include
+		    Token::Word                       require
+		    Token::Cast                           *
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "\0a"
+		        Token::Structure                  }
+		    Token::Structure                      ;
+	};
 }
