@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 271 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 275 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4444,3 +4444,27 @@ test_statement '$w = do { 1 } < 2;', q{
 	Token::Number              2
 	Token::Structure           ;
 };
+
+# §20, the rest of the feature set: perl 5.36's `defer` and 5.38's
+# `class` are enabled the same two ways (use feature, use experimental),
+# and a lexer that changes how `defer {` and `class NAME` lex has to know
+# they are on.  perl: use feature 'defer'; defer { print "b\n" } print "a\n"
+# prints a then b.  Neither is in a version bundle.
+TODO: {
+	local $TODO =
+	  'PCL §20: use feature and use experimental do not enable defer and class';
+	is feature_mods(q{use feature 'defer';})->{defer}, 'perl',
+	  q{use feature 'defer'; enables defer};
+	is feature_mods(q{use experimental 'defer';})->{defer}, 'perl',
+	  q{use experimental 'defer'; enables defer};
+	is feature_mods(q{use feature 'class';})->{class}, 'perl',
+	  q{use feature 'class'; enables class};
+	is feature_mods(q{use experimental 'class';})->{class}, 'perl',
+	  q{use experimental 'class'; enables class};
+}
+
+sub feature_mods {
+	my $doc = PPI::Document->new( \$_[0] ) or return {};
+	my ($include) = @{ $doc->find('PPI::Statement::Include') || [] };
+	return $include && $include->feature_mods || {};
+}
