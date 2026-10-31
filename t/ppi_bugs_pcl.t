@@ -4141,27 +4141,23 @@ test_statement '{ q(a), 1 };', q{
 
 # §39 -- whitespace may stand between a sigil and its name (toke.c
 # scan_ident skips it): `my $ bits = 5; print $bits` prints 5.
-TODO: {
-	local $TODO = 'PCL §39: a spaced sigil $ name lexes as Cast + Word';
+# the sigil and its name are one Symbol
+test_statement 'my $ bits = 5;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $ bits
+	    Token::Operator           =
+	    Token::Number             5
+	    Token::Structure          ;
+};
 
-	# the sigil and its name are one Symbol
-	test_statement 'my $ bits = 5;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $ bits
-		    Token::Operator           =
-		    Token::Number             5
-		    Token::Structure          ;
-	};
-
-	# the sigil and its name are one Symbol
-	test_statement '$ x = 1;', q{
-		Token::Symbol     $ x
-		Token::Operator       =
-		Token::Number         1
-		Token::Structure      ;
-	};
-}
+# the sigil and its name are one Symbol
+test_statement '$ x = 1;', q{
+	Token::Symbol     $ x
+	Token::Operator       =
+	Token::Number         1
+	Token::Structure      ;
+};
 
 # §40 -- a format body is picture text up to the line holding a lone `.`
 # (toke.c scan_formline), never code:
