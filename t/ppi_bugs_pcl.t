@@ -481,15 +481,11 @@ test_statement '$s += length($k)*length($k);', q{
 # it took for the end of a term (`map { $h{$_}++ } <op/*>`), where it emits
 # Operator('<') … Operator('>') — a comparison chain.  This is the same
 # operator-vs-term error as bugs 8 and 9, in the third direction.
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-	test_statement 'sort <STDIN>;', q{
-		Token::Word                 sort
-		Token::QuoteLike::Readline      <STDIN>
-		Token::Structure                ;
-	};
-}
+test_statement 'sort <STDIN>;', q{
+	Token::Word                 sort
+	Token::QuoteLike::Readline      <STDIN>
+	Token::Structure                ;
+};
 #
 # THE CASCADE, which is the expensive half: once `>` has been taken for an
 # operator, the NEXT `/` is in term position too, so it starts a match — and
@@ -498,42 +494,34 @@ TODO: {
 #   $ perl -e 'open(my $f,"<","/etc/hostname"); my $x = 1 ? <$f> // "" : ""; print $x'
 #   <the first line of /etc/hostname>
 #
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-	test_statement 'my $x = $ok ? <$f> // "" : "";', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       $x
-		    Token::Operator                     =
-		    Token::Symbol                       $ok
-		    Token::Operator                     ?
-		    Token::QuoteLike::Readline          <$f>
-		    Token::Operator                     //
-		    Token::Quote::Double                ""
-		    Token::Operator                     :
-		    Token::Quote::Double                ""
-		    Token::Structure                    ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-	test_statement 'my $x = $ok ? <$f> / 2 : 0;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       $x
-		    Token::Operator                     =
-		    Token::Symbol                       $ok
-		    Token::Operator                     ?
-		    Token::QuoteLike::Readline          <$f>
-		    Token::Operator                     /
-		    Token::Number                       2
-		    Token::Operator                     :
-		    Token::Number                       0
-		    Token::Structure                    ;
-	};
-}
+test_statement 'my $x = $ok ? <$f> // "" : "";', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       $x
+	    Token::Operator                     =
+	    Token::Symbol                       $ok
+	    Token::Operator                     ?
+	    Token::QuoteLike::Readline          <$f>
+	    Token::Operator                     //
+	    Token::Quote::Double                ""
+	    Token::Operator                     :
+	    Token::Quote::Double                ""
+	    Token::Structure                    ;
+};
+test_statement 'my $x = $ok ? <$f> / 2 : 0;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       $x
+	    Token::Operator                     =
+	    Token::Symbol                       $ok
+	    Token::Operator                     ?
+	    Token::QuoteLike::Readline          <$f>
+	    Token::Operator                     /
+	    Token::Number                       2
+	    Token::Operator                     :
+	    Token::Number                       0
+	    Token::Structure                    ;
+};
 #
 # THE CASCADE IS WORSE WHEN THE BODY IS A GLOB PATTERN, because the `/` that
 # starts the match is INSIDE the diamond — so the closing `>` is swallowed too,
@@ -544,36 +532,28 @@ TODO: {
 #
 # `sort <./nope-*-xyz>; print "y"; print "z";` is FOUR tokens to PPI, the last
 # of them a Regexp::Match holding both prints.
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-	test_statement 'my @f = sort <./nope-*-xyz>;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       @f
-		    Token::Operator                     =
-		    Token::Word                         sort
-		    Token::QuoteLike::Readline          <./nope-*-xyz>
-		    Token::Structure                    ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-	test_document 'my @f = sort <./a-*>; print "y";', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       @f
-		    Token::Operator                     =
-		    Token::Word                         sort
-		    Token::QuoteLike::Readline          <./a-*>
-		    Token::Structure                    ;
-		Statement
-		    Token::Word                     print
-		    Token::Quote::Double                "y"
-		    Token::Structure                    ;
-	};
-}
+test_statement 'my @f = sort <./nope-*-xyz>;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @f
+	    Token::Operator                     =
+	    Token::Word                         sort
+	    Token::QuoteLike::Readline          <./nope-*-xyz>
+	    Token::Structure                    ;
+};
+test_document 'my @f = sort <./a-*>; print "y";', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @f
+	    Token::Operator                     =
+	    Token::Word                         sort
+	    Token::QuoteLike::Readline          <./a-*>
+	    Token::Structure                    ;
+	Statement
+	    Token::Word                     print
+	    Token::Quote::Double                "y"
+	    Token::Structure                    ;
+};
 
 # ── Bug 12: `)` followed by -1 swallows the operator into a negative NUMBER ───
 #
@@ -4907,22 +4887,17 @@ test_statement 'require *{"\0a"};', q{
 # in it: `my @b = sort </tmp/x-1/y/*.pl>; print 1;` globs and prints 1.
 # Read as a less-than, the - became an operator, the 1 a Number and the y/
 # a transliteration that swallowed the next statement.
-TODO: {
-	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
-	  . ' lexed as < … >';
-
-	# sort </tmp/x-1/y/*.pl>: the glob after sort is one readline
-	test_document 'my @b = sort </tmp/x-1/y/*.pl>; print 1;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       @b
-		    Token::Operator                     =
-		    Token::Word                         sort
-		    Token::QuoteLike::Readline          </tmp/x-1/y/*.pl>
-		    Token::Structure                    ;
-		Statement
-		    Token::Word                     print
-		    Token::Number                       1
-		    Token::Structure                    ;
-	};
-}
+# sort </tmp/x-1/y/*.pl>: the glob after sort is one readline
+test_document 'my @b = sort </tmp/x-1/y/*.pl>; print 1;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @b
+	    Token::Operator                     =
+	    Token::Word                         sort
+	    Token::QuoteLike::Readline          </tmp/x-1/y/*.pl>
+	    Token::Structure                    ;
+	Statement
+	    Token::Word                     print
+	    Token::Number                       1
+	    Token::Structure                    ;
+};
