@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 265 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 266 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4369,3 +4369,22 @@ test_statement 'sub f { my $c = 0 ? ref shift : shift; $c }', q{
 	            Token::Symbol                 $c
 	        Token::Structure              }
 };
+
+# §13, the root: a PPI::Tokenizer used on its own (no PPI::Document, no
+# Lexer) reads the same tokens whatever the caller's $/ is.  The comment and
+# __END__ arms took their line end with chomp, which removes $/.
+TODO: {
+	local $TODO = 'PCL §13: tokenization of a trailing __END__/__DATA__ section'
+	  . ' depends on $/';
+	{
+		my $src    = "# c\nx; # d\n__END__ e\nfoo\n";
+		my $tokens = sub {
+			join '|',
+			  map { ref($_) . '=' . $_->content }
+			  @{ PPI::Tokenizer->new( \$src )->all_tokens };
+		};
+		my $plain = $tokens->();
+		is do { local $/; $tokens->() }, $plain,
+		  'a standalone tokenizer: the tokens are the same when $/ is undef';
+	}
+}
