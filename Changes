@@ -13,6 +13,8 @@ Revision history for Perl extension PPI
 	- fix misparse of / after a statement block as a division, as in
 	  { 1 } /x/ and grep { 1 } /x/ (GH#67)
 	- fix misparse of * after a term as a glob, as in length($k)*length($k)
+	- fix misparse of punctuation variables in braces, like ${$}, @{+}
+	  and %{-}, as a cast and a block (GH#452)
 
 1.296   2026-12-19 17:53:15Z
 	- fix misparse of - after a module version as a subtraction, as in

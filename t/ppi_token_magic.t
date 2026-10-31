@@ -67,7 +67,6 @@ BRACED_PUNCTUATION_VARIABLES: {
 	tokens_are '${$x}',
 	  [ Cast => '$', Structure => '{', Symbol => '$x', Structure => '}' ];
 	symbol_names_are '${^MATCH}', [ '${^MATCH}', '${^MATCH}' ];
-	$TODO = "GH#452: braces around a punctuation name are that variable";
 	tokens_are '${$}',   [ Magic => '${$}' ];
 	tokens_are '${ $ }', [ Magic => '${ $ }' ];
 	tokens_are '${!}',   [ Magic => '${!}' ];
@@ -83,7 +82,6 @@ BRACED_PUNCTUATION_VARIABLES: {
 		Operator        => '.',      Whitespace => ' ',    #
 		'Quote::Double' => '".txt"', Structure  => ';'     #
 	];
-	undef $TODO;
 	$TODO = "GH#452: the name of a braced punctuation variable has no braces";
 	symbol_names_are '${$}',    [ '$$', '$$' ];
 	symbol_names_are '${ $ }',  [ '$$', '$$' ];
