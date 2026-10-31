@@ -4580,76 +4580,72 @@ test_statement 'foo([1, 2]);', q{
 # §49 §57 -- a GLOB SLOT: *NAME is a complete term, so the { after it
 # subscripts the glob (toke.c yyl_leftcurly under XOPERATOR):
 # `*STDOUT{IO}`, `*x{HASH}`, `*main::f{CODE}`.
-TODO: {
-	local $TODO = 'PCL §49: the {SLOT} of a glob is a Block';
+# the braces after the glob are Subscripts
+test_statement 'print ref(*STDOUT{IO});', q{
+	Token::Word                        print
+	Token::Word                            ref
+	Structure::List
+	    Token::Structure                   (
+	    Statement::Expression
+	        Token::Symbol                      *STDOUT
+	        Structure::Subscript
+	            Token::Structure                   {
+	            Statement::Expression
+	                Token::Word                        IO
+	            Token::Structure                   }
+	    Token::Structure                   )
+	Token::Structure                       ;
+};
 
-	# the braces after the glob are Subscripts
-	test_statement 'print ref(*STDOUT{IO});', q{
-		Token::Word                        print
-		Token::Word                            ref
-		Structure::List
-		    Token::Structure                   (
-		    Statement::Expression
-		        Token::Symbol                      *STDOUT
-		        Structure::Subscript
-		            Token::Structure                   {
-		            Statement::Expression
-		                Token::Word                        IO
-		            Token::Structure                   }
-		    Token::Structure                   )
-		Token::Structure                       ;
-	};
+# the braces after the glob are Subscripts
+test_statement 'my $h = *x{HASH};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $h
+	    Token::Operator                    =
+	    Token::Symbol                      *x
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    HASH
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
 
-	# the braces after the glob are Subscripts
-	test_statement 'my $h = *x{HASH};', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $h
-		    Token::Operator                    =
-		    Token::Symbol                      *x
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    HASH
-		        Token::Structure               }
-		    Token::Structure                   ;
-	};
+# the braces after the glob are Subscripts
+test_statement 'my $c = *main::f{CODE};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $c
+	    Token::Operator                    =
+	    Token::Symbol                      *main::f
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    CODE
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
 
-	# the braces after the glob are Subscripts
-	test_statement 'my $c = *main::f{CODE};', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $c
-		    Token::Operator                    =
-		    Token::Symbol                      *main::f
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    CODE
-		        Token::Structure               }
-		    Token::Structure                   ;
-	};
-
-	# the braces after the glob are Subscripts
-	test_statement 'my $v = *x{HASH}{a};', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $v
-		    Token::Operator                    =
-		    Token::Symbol                      *x
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    HASH
-		        Token::Structure               }
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    a
-		        Token::Structure               }
-		    Token::Structure                   ;
-	};
-}
+# the braces after the glob are Subscripts
+test_statement 'my $v = *x{HASH}{a};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $v
+	    Token::Operator                    =
+	    Token::Symbol                      *x
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    HASH
+	        Token::Structure               }
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
 
 # *$g{SCALAR} is a Subscript (control)
 test_statement 'my $s = *$g{SCALAR};', q{
@@ -4902,20 +4898,15 @@ TODO: {
 
 # §54 -- `*{EXPR}` names a glob through a dereference block (toke.c
 # yyl_star: the cast's block is a block), also as require's argument.
-TODO: {
-	local $TODO =
-	  'PCL §54: the block of a glob cast after require is a Constructor';
-
-	# require *{"..."}: the dereference block is a Block
-	test_statement 'require *{"\0a"};', q{
-		Statement::Include
-		    Token::Word                       require
-		    Token::Cast                           *
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Quote::Double              "\0a"
-		        Token::Structure                  }
-		    Token::Structure                      ;
-	};
-}
+# require *{"..."}: the dereference block is a Block
+test_statement 'require *{"\0a"};', q{
+	Statement::Include
+	    Token::Word                       require
+	    Token::Cast                           *
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "\0a"
+	        Token::Structure                  }
+	    Token::Structure                      ;
+};
