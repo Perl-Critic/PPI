@@ -4811,125 +4811,121 @@ test_statement 'defer { print "b\n" } print "a\n";', q{
 # `field` is a statement of its own, and the colon of `class NAME
 # :isa(PARENT)` starts an attribute, not a label (PPI reads `:isa(PARENT)`
 # as an operator, a word and a list).
-TODO: {
-	local $TODO = 'PCL §53: the class syntax builds no statements of its own';
-
-	# class NAME BLOCK ends at its block
-	test_document
+# class NAME BLOCK ends at its block
+test_document
 "use feature 'class'; class P { field \$v = 1; method get { \$v } } print P->new->get;",
-	  q{
-		Statement::Include
-		    Token::Word                        use
-		    Token::Word                            feature
-		    Token::Quote::Single                   'class'
-		    Token::Structure                       ;
-		Statement::Package
-		    Token::Word                        class
-		    Token::Word                            P
-		    Structure::Block
-		        Token::Structure                   {
-		        Statement::Variable
-		            Token::Word                        field
-		            Token::Symbol                          $v
-		            Token::Operator                        =
-		            Token::Number                          1
-		            Token::Structure                       ;
-		        Statement::Sub
-		            Token::Word                        method
-		            Token::Word                            get
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Symbol                      $v
-		                Token::Structure                   }
-		        Token::Structure                   }
-		Statement
-		    Token::Word                        print
-		    Token::Word                            P
-		    Token::Operator                        ->
-		    Token::Word                            new
-		    Token::Operator                        ->
-		    Token::Word                            get
-		    Token::Structure                       ;
-	};
+  q{
+	Statement::Include
+	    Token::Word                        use
+	    Token::Word                            feature
+	    Token::Quote::Single                   'class'
+	    Token::Structure                       ;
+	Statement::Package
+	    Token::Word                        class
+	    Token::Word                            P
+	    Structure::Block
+	        Token::Structure                   {
+	        Statement::Variable
+	            Token::Word                        field
+	            Token::Symbol                          $v
+	            Token::Operator                        =
+	            Token::Number                          1
+	            Token::Structure                       ;
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            get
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Symbol                      $v
+	                Token::Structure                   }
+	        Token::Structure                   }
+	Statement
+	    Token::Word                        print
+	    Token::Word                            P
+	    Token::Operator                        ->
+	    Token::Word                            new
+	    Token::Operator                        ->
+	    Token::Word                            get
+	    Token::Structure                       ;
+};
 
-	# class / field / method / ADJUST build their statements
-	test_document
+# class / field / method / ADJUST build their statements
+test_document
 "use feature 'class'; class P 1.0 :isa(Q) { field \$v :param = 1; method get { \$v } ADJUST { \$v++ } } class R; field \@w;",
-	  q{
-		Statement::Include
-		    Token::Word                          use
-		    Token::Word                              feature
-		    Token::Quote::Single                     'class'
-		    Token::Structure                         ;
-		Statement::Package
-		    Token::Word                          class
-		    Token::Word                              P
-		    Token::Number::Float                     1.0
-		    Token::Operator                          :
-		    Token::Word                              isa
-		    Structure::List
-		        Token::Structure                     (
-		        Statement::Expression
-		            Token::Word                          Q
-		        Token::Structure                     )
-		    Structure::Block
-		        Token::Structure                     {
-		        Statement::Variable
-		            Token::Word                          field
-		            Token::Symbol                            $v
-		            Token::Operator                          :
-		            Token::Word                              param
-		            Token::Operator                          =
-		            Token::Number                            1
-		            Token::Structure                         ;
-		        Statement::Sub
-		            Token::Word                          method
-		            Token::Word                              get
-		            Structure::Block
-		                Token::Structure                     {
-		                Statement
-		                    Token::Symbol                        $v
-		                Token::Structure                     }
-		        Statement::Scheduled
-		            Token::Word                          ADJUST
-		            Structure::Block
-		                Token::Structure                     {
-		                Statement
-		                    Token::Symbol                        $v
-		                    Token::Operator                          ++
-		                Token::Structure                     }
-		        Token::Structure                     }
-		Statement::Package
-		    Token::Word                          class
-		    Token::Word                              R
-		    Token::Structure                         ;
-		Statement::Variable
-		    Token::Word                          field
-		    Token::Symbol                            @w
-		    Token::Structure                         ;
-	};
+  q{
+	Statement::Include
+	    Token::Word                          use
+	    Token::Word                              feature
+	    Token::Quote::Single                     'class'
+	    Token::Structure                         ;
+	Statement::Package
+	    Token::Word                          class
+	    Token::Word                              P
+	    Token::Number::Float                     1.0
+	    Token::Operator                          :
+	    Token::Word                              isa
+	    Structure::List
+	        Token::Structure                     (
+	        Statement::Expression
+	            Token::Word                          Q
+	        Token::Structure                     )
+	    Structure::Block
+	        Token::Structure                     {
+	        Statement::Variable
+	            Token::Word                          field
+	            Token::Symbol                            $v
+	            Token::Operator                          :
+	            Token::Word                              param
+	            Token::Operator                          =
+	            Token::Number                            1
+	            Token::Structure                         ;
+	        Statement::Sub
+	            Token::Word                          method
+	            Token::Word                              get
+	            Structure::Block
+	                Token::Structure                     {
+	                Statement
+	                    Token::Symbol                        $v
+	                Token::Structure                     }
+	        Statement::Scheduled
+	            Token::Word                          ADJUST
+	            Structure::Block
+	                Token::Structure                     {
+	                Statement
+	                    Token::Symbol                        $v
+	                    Token::Operator                          ++
+	                Token::Structure                     }
+	        Token::Structure                     }
+	Statement::Package
+	    Token::Word                          class
+	    Token::Word                              R
+	    Token::Structure                         ;
+	Statement::Variable
+	    Token::Word                          field
+	    Token::Symbol                            @w
+	    Token::Structure                         ;
+};
 
-	# class NAME :isa(P): a class statement, and no label
-	test_document q{use feature 'class'; class Q :isa(P);}, q{
-		Statement::Include
-		    Token::Word                    use
-		    Token::Word                        feature
-		    Token::Quote::Single               'class'
-		    Token::Structure                   ;
-		Statement::Package
-		    Token::Word                    class
-		    Token::Word                        Q
-		    Token::Operator                    :
-		    Token::Word                        isa
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    P
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+# class NAME :isa(P): a class statement, and no label
+test_document q{use feature 'class'; class Q :isa(P);}, q{
+	Statement::Include
+	    Token::Word                    use
+	    Token::Word                        feature
+	    Token::Quote::Single               'class'
+	    Token::Structure                   ;
+	Statement::Package
+	    Token::Word                    class
+	    Token::Word                        Q
+	    Token::Operator                    :
+	    Token::Word                        isa
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    P
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # without the feature class is an ordinary word (control)
 test_statement 'class P { 1 } print 2;', q{
