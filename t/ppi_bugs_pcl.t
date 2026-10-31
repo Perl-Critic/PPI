@@ -805,122 +805,112 @@ test_document 'sub x { print "PKG\n" }; x', q{
 # `use v5.40` / `use 5.040` all enable the same feature in perl.  PPI knows only
 # the first, so under the other two the construct lexes like the no-pragma case:
 # ONE unterminated statement that swallows the statement after it.
-TODO: {
-	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
-	  . ' recognised, so the construct mis-lexes';
-	test_document q{
-		use v5.40;
-		try { foo(); } catch ($e) { bar($e); }
-		is($x, 1, 'desc');
-	}, q{
-		Statement::Include
-		    Token::Word                            use
-		    Token::Number::Version                     v5.40
-		    Token::Structure                           ;
-		Statement::Compound
-		    Token::Word                            try
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement
-		            Token::Word                            foo
-		            Structure::List
-		                Token::Structure                       (
-		                Token::Structure                       )
-		            Token::Structure                           ;
-		        Token::Structure                       }
-		    Token::Word                                catch
-		    Structure::List
-		        Token::Structure                       (
-		        Statement::Expression
-		            Token::Symbol                          $e
-		        Token::Structure                       )
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement
-		            Token::Word                            bar
-		            Structure::List
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Symbol                          $e
-		                Token::Structure                       )
-		            Token::Structure                           ;
-		        Token::Structure                       }
-		Statement
-		    Token::Word                            is
-		    Structure::List
-		        Token::Structure                       (
-		        Statement::Expression
-		            Token::Symbol                          $x
-		            Token::Operator                        ,
-		            Token::Number                          1
-		            Token::Operator                        ,
-		            Token::Quote::Single                   'desc'
-		        Token::Structure                       )
-		    Token::Structure                           ;
-	};
-}
-TODO: {
-	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
-	  . ' recognised, so the construct mis-lexes';
-	test_document q{
-		use experimental 'try';
-		try { foo(); } catch ($e) { bar($e); }
-		is($x, 1, 'desc');
-	}, q{
-		Statement::Include
-		    Token::Word                            use
-		    Token::Word                                experimental
-		    Token::Quote::Single                       'try'
-		    Token::Structure                           ;
-		Statement::Compound
-		    Token::Word                            try
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement
-		            Token::Word                            foo
-		            Structure::List
-		                Token::Structure                       (
-		                Token::Structure                       )
-		            Token::Structure                           ;
-		        Token::Structure                       }
-		    Token::Word                                catch
-		    Structure::List
-		        Token::Structure                       (
-		        Statement::Expression
-		            Token::Symbol                          $e
-		        Token::Structure                       )
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement
-		            Token::Word                            bar
-		            Structure::List
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Symbol                          $e
-		                Token::Structure                       )
-		            Token::Structure                           ;
-		        Token::Structure                       }
-		Statement
-		    Token::Word                            is
-		    Structure::List
-		        Token::Structure                       (
-		        Statement::Expression
-		            Token::Symbol                          $x
-		            Token::Operator                        ,
-		            Token::Number                          1
-		            Token::Operator                        ,
-		            Token::Quote::Single                   'desc'
-		        Token::Structure                       )
-		    Token::Structure                           ;
-	};
-}
+test_document q{
+	use v5.40;
+	try { foo(); } catch ($e) { bar($e); }
+	is($x, 1, 'desc');
+}, q{
+	Statement::Include
+	    Token::Word                            use
+	    Token::Number::Version                     v5.40
+	    Token::Structure                           ;
+	Statement::Compound
+	    Token::Word                            try
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement
+	            Token::Word                            foo
+	            Structure::List
+	                Token::Structure                       (
+	                Token::Structure                       )
+	            Token::Structure                           ;
+	        Token::Structure                       }
+	    Token::Word                                catch
+	    Structure::List
+	        Token::Structure                       (
+	        Statement::Expression
+	            Token::Symbol                          $e
+	        Token::Structure                       )
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement
+	            Token::Word                            bar
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Symbol                          $e
+	                Token::Structure                       )
+	            Token::Structure                           ;
+	        Token::Structure                       }
+	Statement
+	    Token::Word                            is
+	    Structure::List
+	        Token::Structure                       (
+	        Statement::Expression
+	            Token::Symbol                          $x
+	            Token::Operator                        ,
+	            Token::Number                          1
+	            Token::Operator                        ,
+	            Token::Quote::Single                   'desc'
+	        Token::Structure                       )
+	    Token::Structure                           ;
+};
+test_document q{
+	use experimental 'try';
+	try { foo(); } catch ($e) { bar($e); }
+	is($x, 1, 'desc');
+}, q{
+	Statement::Include
+	    Token::Word                            use
+	    Token::Word                                experimental
+	    Token::Quote::Single                       'try'
+	    Token::Structure                           ;
+	Statement::Compound
+	    Token::Word                            try
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement
+	            Token::Word                            foo
+	            Structure::List
+	                Token::Structure                       (
+	                Token::Structure                       )
+	            Token::Structure                           ;
+	        Token::Structure                       }
+	    Token::Word                                catch
+	    Structure::List
+	        Token::Structure                       (
+	        Statement::Expression
+	            Token::Symbol                          $e
+	        Token::Structure                       )
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement
+	            Token::Word                            bar
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Symbol                          $e
+	                Token::Structure                       )
+	            Token::Structure                           ;
+	        Token::Structure                       }
+	Statement
+	    Token::Word                            is
+	    Structure::List
+	        Token::Structure                       (
+	        Statement::Expression
+	            Token::Symbol                          $x
+	            Token::Operator                        ,
+	            Token::Number                          1
+	            Token::Operator                        ,
+	            Token::Quote::Single                   'desc'
+	        Token::Structure                       )
+	    Token::Structure                           ;
+};
 
 # …and it must not answer about a feature it was not asked about: the
 # experimental branch returns `signatures => 0` for ANY argument list, so this
 # turns OFF the signatures the line before switched on.
-TODO: {
-	local $TODO = 'PCL §20: Two of perl\'s three ways to enable try are not'
-	  . ' recognised, so the construct mis-lexes';
+{
 	my $doc = PPI::Document->new(
 		\"use feature 'signatures';\nuse experimental 'try';\n" );
 	my ( undef, $experimental ) = @{ $doc->find('PPI::Statement::Include') };
