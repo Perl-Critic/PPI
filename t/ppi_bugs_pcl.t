@@ -4322,22 +4322,17 @@ TODO: {
 
 # §46 -- the old package separator ' may open a sub name:
 # `sub 'Hello'_he_said { "hi" } print Hello::_he_said()` prints hi.
-TODO: {
-	local $TODO =
-	  'PCL §46: the \' package separator in a sub name lexes as a quote';
-
-	# sub 'Hello'_he_said: the name is one Word
-	test_statement "sub 'Hello'_he_said { \"hi\" }", q{
-		Statement::Sub
-		    Token::Word                       sub
-		    Token::Word                           'Hello'_he_said
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Quote::Double              "hi"
-		        Token::Structure                  }
-	};
-}
+# sub 'Hello'_he_said: the name is one Word
+test_statement "sub 'Hello'_he_said { \"hi\" }", q{
+	Statement::Sub
+	    Token::Word                       sub
+	    Token::Word                           'Hello'_he_said
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "hi"
+	        Token::Structure                  }
+};
 
 # §47 -- `WORD :` inside a ternary's middle operand is a word and the
 # colon, never a label (a label only where a statement starts):
