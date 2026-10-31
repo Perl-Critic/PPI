@@ -87,6 +87,7 @@ use PPI::Token      ();
 use PPI::Exception  ();
 use PPI::Exception::ParserRejection ();
 use PPI::Document ();
+use PPI::Singletons qw' %KEYWORDS %NO_OPERAND ';
 
 our $VERSION = '1.297';
 
@@ -842,6 +843,25 @@ sub _after_use_module {
 	  or ( $use->content ne 'use' and $use->content ne 'no' );
 	return 1 if not $before or $before->isa('PPI::Token::Label');
 	return $before->isa('PPI::Token::Structure') && $before->content =~ /\A[;{}]\z/;
+}
+
+# Whether perl expects a term where the tokenizer stands (toke.c: PL_expect
+# is not XOPERATOR): at the start of the document, after an operator or an
+# opening bracket, and after a builtin that takes an operand. After any other
+# word the answer is no, because only perl knows whether a sub of that name
+# is declared, which would make it a list operator too.
+sub _term_expected {
+	my $self = shift;
+	my ( $prev, $prevprev ) = $self->_previous_significant_tokens(2);
+	return 1 if !$prev;
+	# A postfix ++ or -- ends a term ($i++ < $n), but _opcontext takes it for
+	# an operator like any other.
+	return '' if $prev->isa('PPI::Token::Operator') and $prev->content =~ /^(?:\+\+|--)$/;
+	return 1 if $self->_opcontext eq 'operand';
+	return '' if !$prev->isa('PPI::Token::Word');
+	return '' if $prevprev and $prevprev->isa('PPI::Token::Operator') and $prevprev->content eq '->';
+	( my $word = $prev->content ) =~ s/^CORE:://;
+	return $KEYWORDS{$word} && !$NO_OPERAND{$word};
 }
 
 # Assuming we are currently parsing the word 'x', return true

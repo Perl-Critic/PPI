@@ -29,8 +29,6 @@ AFTER_A_TERM: {
 }
 
 WHERE_A_TERM_IS_EXPECTED: {
-	$TODO = 'a <...> after a builtin that takes an operand, or after'
-	  . ' an operator, is read as less-than';
 
 	# perl: unlink glob('tmp/*');
 	significant_tokens_are 'unlink <tmp/*>;', [    #
@@ -83,5 +81,4 @@ WHERE_A_TERM_IS_EXPECTED: {
 		'QuoteLike::Readline' => '</tmp/x-1/y/*.pl>',                         #
 		Structure => ';', Word => 'print', Number => '1', Structure => ';'    #
 	];
-	undef $TODO;
 }
