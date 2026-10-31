@@ -4667,64 +4667,59 @@ test_statement 'my $s = *$g{SCALAR};', q{
 # exists (toke.c XTERM), and after map / grep when the first thing inside
 # is a word or a string followed by a comma or => (the XREF look-ahead):
 # `map {a => $_}, 1, 2` returns two hashes.
-TODO: {
-	local $TODO =
-	  'PCL §50: an anonymous hash after a list operator or exists is a Block';
+# the first { is an anonymous hash
+test_statement 'die { code => 42 };', q{
+	Token::Word                die
+	Structure::Constructor
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                code
+	        Token::Operator            =>
+	        Token::Number              42
+	    Token::Structure           }
+	Token::Structure               ;
+};
 
-	# the first { is an anonymous hash
-	test_statement 'die { code => 42 };', q{
-		Token::Word                die
-		Structure::Constructor
-		    Token::Structure           {
-		    Statement::Expression
-		        Token::Word                code
-		        Token::Operator            =>
-		        Token::Number              42
-		    Token::Structure           }
-		Token::Structure               ;
-	};
+# the first { is an anonymous hash
+test_statement 'print exists { k => undef }->{k};', q{
+	Token::Word                print
+	Token::Word                    exists
+	Structure::Constructor
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                k
+	        Token::Operator            =>
+	        Token::Word                undef
+	    Token::Structure           }
+	Token::Operator                ->
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                k
+	    Token::Structure           }
+	Token::Structure               ;
+};
 
-	# the first { is an anonymous hash
-	test_statement 'print exists { k => undef }->{k};', q{
-		Token::Word                print
-		Token::Word                    exists
-		Structure::Constructor
-		    Token::Structure           {
-		    Statement::Expression
-		        Token::Word                k
-		        Token::Operator            =>
-		        Token::Word                undef
-		    Token::Structure           }
-		Token::Operator                ->
-		Structure::Subscript
-		    Token::Structure           {
-		    Statement::Expression
-		        Token::Word                k
-		    Token::Structure           }
-		Token::Structure               ;
-	};
-
-	# the first { is an anonymous hash
-	test_statement 'my @r = map {a => $_}, 1, 2;', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @r
-		    Token::Operator                    =
-		    Token::Word                        map
-		    Structure::Constructor
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    a
-		            Token::Operator                =>
-		            Token::Magic                   $_
-		        Token::Structure               }
-		    Token::Operator                    ,
-		    Token::Number                      1
-		    Token::Operator                    ,
-		    Token::Number                      2
-		    Token::Structure                   ;
-	};
-}
+# the first { is an anonymous hash
+test_statement 'my @r = map {a => $_}, 1, 2;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @r
+	    Token::Operator                    =
+	    Token::Word                        map
+	    Structure::Constructor
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	            Token::Operator                =>
+	            Token::Magic                   $_
+	        Token::Structure               }
+	    Token::Operator                    ,
+	    Token::Number                      1
+	    Token::Operator                    ,
+	    Token::Number                      2
+	    Token::Structure                   ;
+};
 
 # a map block (control)
 test_statement 'my @t = map { $_ => 1 } @x;', q{
