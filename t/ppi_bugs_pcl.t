@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 298 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 300 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4248,6 +4248,34 @@ test_document q{
 	    Token::Separator      CORE::__DATA__
 	    Token::Data:              "not code\n"
 };
+TODO: {
+	local $TODO = 'PCL §44: the CORE:: spelling sits in a plain Statement';
+	test_document q{
+		print 1;
+		CORE::__END__
+		not code
+	}, q{
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+		Statement::End
+		    Token::Separator      CORE::__END__
+	};
+	test_document q{
+		print 1;
+		CORE::__DATA__
+		not code
+	}, q{
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+		Statement::Data
+		    Token::Separator      CORE::__DATA__
+		    Token::Data:              "not code\n"
+	};
+}
 
 # §45 -- `&` where a term is expected is the code sigil even before a
 # space and a block (toke.c yyl_ampersand): `& {sub { print "ok\n" }};`
