@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 298 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 300 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4787,7 +4787,25 @@ TODO: {
 		            Token::Structure                              ;
 		        Token::Structure                          }
 	};
+	is +(
+		compound_types(
+			q{use feature 'defer'; { defer { print "b\n" } print "a\n"; }})
+	)[-1], 'defer', 'defer BLOCK is a compound statement of type defer';
 }
+
+# without the feature defer is an ordinary word (control)
+test_statement 'defer { print "b\n" } print "a\n";', q{
+	Token::Word                   defer
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   print
+	        Token::Quote::Double              "b\n"
+	    Token::Structure              }
+	Token::Word                       print
+	Token::Quote::Double              "a\n"
+	Token::Structure                  ;
+};
 
 # §53 -- the class feature (perl 5.38): `class NAME BLOCK`, `method NAME
 # BLOCK` and `ADJUST BLOCK` are statements that end at their block,
