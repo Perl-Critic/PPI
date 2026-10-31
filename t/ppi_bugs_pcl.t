@@ -4275,34 +4275,31 @@ TODO: {
 
 # §44 -- CORE::__END__ and CORE::__DATA__ end the code like __END__ and
 # __DATA__: `print "x\n";\nCORE::__END__\nnot code` prints x.
-TODO: {
-	local $TODO = 'PCL §44: CORE::__END__ / CORE::__DATA__ is a Word';
-	test_document q{
-		print 1;
-		CORE::__END__
-		not code
-	}, q{
-		Statement
-		    Token::Word           print
-		    Token::Number             1
-		    Token::Structure          ;
-		Statement
-		    Token::Separator      CORE::__END__
-	};
-	test_document q{
-		print 1;
-		CORE::__DATA__
-		not code
-	}, q{
-		Statement
-		    Token::Word           print
-		    Token::Number             1
-		    Token::Structure          ;
-		Statement
-		    Token::Separator      CORE::__DATA__
-		    Token::Data:              "not code\n"
-	};
-}
+test_document q{
+	print 1;
+	CORE::__END__
+	not code
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::Number             1
+	    Token::Structure          ;
+	Statement
+	    Token::Separator      CORE::__END__
+};
+test_document q{
+	print 1;
+	CORE::__DATA__
+	not code
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::Number             1
+	    Token::Structure          ;
+	Statement
+	    Token::Separator      CORE::__DATA__
+	    Token::Data:              "not code\n"
+};
 
 # §45 -- `&` where a term is expected is the code sigil even before a
 # space and a block (toke.c yyl_ampersand): `& {sub { print "ok\n" }};`
