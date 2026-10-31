@@ -3111,53 +3111,49 @@ test_statement 'my $y = $c ? foo : bar;', q{
 # §8, a TYPED declaration.  perl's `my CLASS $var : attr` (and `my CLASS
 # ($a, $b) : attr`) has the class name between the declarator and the
 # variable; the colon still introduces the declaration's attributes.
-TODO: {
-	local $TODO = 'PCL §8: a typed declaration\'s attribute is lexed as a word';
+# a typed declaration takes an attribute
+test_statement 'my A $x : plugh;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Word               A
+	    Token::Symbol             $x
+	    Token::Operator           :
+	    Token::Attribute          plugh
+	    Token::Structure          ;
+};
 
-	# a typed declaration takes an attribute
-	test_statement 'my A $x : plugh;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Word               A
-		    Token::Symbol             $x
-		    Token::Operator           :
-		    Token::Attribute          plugh
-		    Token::Structure          ;
-	};
+# a typed declaration with a qualified class takes an attribute
+test_statement 'my Foo::Bar @s :shared = ();', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Word                   Foo::Bar
+	    Token::Symbol                 @s
+	    Token::Operator               :
+	    Token::Attribute              shared
+	    Token::Operator               =
+	    Structure::List
+	        Token::Structure          (
+	        Token::Structure          )
+	    Token::Structure              ;
+};
 
-	# a typed declaration with a qualified class takes an attribute
-	test_statement 'my Foo::Bar @s :shared = ();', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Word                   Foo::Bar
-		    Token::Symbol                 @s
-		    Token::Operator               :
-		    Token::Attribute              shared
-		    Token::Operator               =
-		    Structure::List
-		        Token::Structure          (
-		        Token::Structure          )
-		    Token::Structure              ;
-	};
-
-	# a typed declared list takes an attribute (perl 5.28 removed `unique` and
-	# rejects it by name, as an attribute)
-	test_statement 'our Dog ($p, $q) : unique;', q{
-		Statement::Variable
-		    Token::Word                    our
-		    Token::Word                        Dog
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  $p
-		            Token::Operator                ,
-		            Token::Symbol                  $q
-		        Token::Structure               )
-		    Token::Operator                    :
-		    Token::Attribute                   unique
-		    Token::Structure                   ;
-	};
-}
+# a typed declared list takes an attribute (perl 5.28 removed `unique` and
+# rejects it by name, as an attribute)
+test_statement 'our Dog ($p, $q) : unique;', q{
+	Statement::Variable
+	    Token::Word                    our
+	    Token::Word                        Dog
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $p
+	            Token::Operator                ,
+	            Token::Symbol                  $q
+	        Token::Structure               )
+	    Token::Operator                    :
+	    Token::Attribute                   unique
+	    Token::Structure                   ;
+};
 
 # The control: a word before a variable that is not after a declarator keeps
 # the colon an operator (print $x in a ternary).
