@@ -4761,8 +4761,7 @@ test_document '{ $n++ } continue { $n += 10 } print "$n\n";', q{
 
 # §52 -- under the defer feature (perl 5.36) `defer BLOCK` is a statement
 # that ends at its block: the print after it is the next statement.
-TODO: {
-	local $TODO = 'PCL §52: defer BLOCK swallows the next statement';
+{
 	test_document
 	  "use feature 'defer'; { defer { print \"b\\n\" } print \"a\\n\"; }", q{
 		Statement::Include
