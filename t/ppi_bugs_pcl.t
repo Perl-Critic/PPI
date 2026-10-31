@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 253 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 264 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4138,3 +4138,212 @@ test_statement '{ q(a), 1 };', q{
 		  'the tokens are the same when $/ is "\r\n"';
 	}
 }
+
+# §39 -- whitespace may stand between a sigil and its name (toke.c
+# scan_ident skips it): `my $ bits = 5; print $bits` prints 5.
+TODO: {
+	local $TODO = 'PCL §39: a spaced sigil $ name lexes as Cast + Word';
+
+	# the sigil and its name are one Symbol
+	test_statement 'my $ bits = 5;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $ bits
+		    Token::Operator           =
+		    Token::Number             5
+		    Token::Structure          ;
+	};
+
+	# the sigil and its name are one Symbol
+	test_statement '$ x = 1;', q{
+		Token::Symbol     $ x
+		Token::Operator       =
+		Token::Number         1
+		Token::Structure      ;
+	};
+}
+
+# §40 -- a format body is picture text up to the line holding a lone `.`
+# (toke.c scan_formline), never code:
+# `format STDOUT =\nhello world\n.\nwrite;` prints hello world.
+TODO: {
+	local $TODO = 'PCL §40: a format body is tokenized as code';
+
+	# the picture line of a format is not code
+	test_document q{
+		format STDOUT =
+		hello world
+		.
+		write;
+	}, q{
+		Statement
+		    Token::Word           format
+		    Token::Word               STDOUT
+		    Token::Operator           =
+		    Token::Format:            "hello world\n.\n"
+		Statement
+		    Token::Word           write
+		    Token::Structure          ;
+	};
+}
+
+# §41 -- an empty package segment is part of the name (toke.c scan_word6,
+# called scan_word from perl 5.42 on):
+# `sub foo::::bar { 7 } print foo::::bar()` prints 7.
+TODO: {
+	local $TODO =
+	  'PCL §41: a name with an empty package segment is split into two Words';
+
+	# foo::::bar is one Word
+	test_statement 'sub foo::::bar { 7 }', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    foo::::bar
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              7
+		        Token::Structure           }
+	};
+
+	# foo::::bar is one Word
+	test_statement 'foo::::bar();', q{
+		Token::Word           foo::::bar
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+}
+
+# §42 -- a here-doc introduced inside a quote-like body takes its body
+# from the lines after the statement, as anywhere else:
+# `$_ = "a"; s/a/<<END/e;\nfoo\nEND\nprint;` prints foo.
+TODO: {
+	local $TODO =
+	  'PCL §42: a here-doc inside a quote-like body does not consume its body';
+	test_document q{
+		$_ = 'a'; s/a/<<END/e;
+		foo
+		END
+		print;
+	}, q{
+		Statement
+		    Token::Magic                   $_
+		    Token::Operator                    =
+		    Token::Quote::Single               'a'
+		    Token::Structure                   ;
+		Statement
+		    Token::Regexp::Substitute      s/a/<<END/e
+		    Token::Structure                   ;
+		Statement
+		    Token::Word                    print
+		    Token::Structure                   ;
+	};
+}
+
+# §43 -- a lexical sub may be named like a keyword, and its name is then
+# a sub call: `my sub s { "S@_" } print s(1)` prints S1.
+TODO: {
+	local $TODO =
+	  'PCL §43: a lexical sub named like a keyword keeps the keyword lexing';
+
+	# my sub s ... s(1): a call, not a substitution
+	test_document 'my sub s { "S@_" } print s(1), "\n";', q{
+		Statement::Sub
+		    Token::Word                       my
+		    Token::Word                           sub
+		    Token::Word                           s
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "S@_"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Word                           s
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Number                     1
+		        Token::Structure                  )
+		    Token::Operator                       ,
+		    Token::Quote::Double                  "\n"
+		    Token::Structure                      ;
+	};
+}
+
+# §44 -- CORE::__END__ and CORE::__DATA__ end the code like __END__ and
+# __DATA__: `print "x\n";\nCORE::__END__\nnot code` prints x.
+TODO: {
+	local $TODO = 'PCL §44: CORE::__END__ / CORE::__DATA__ is a Word';
+	test_document q{
+		print 1;
+		CORE::__END__
+		not code
+	}, q{
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+		Statement
+		    Token::Separator      CORE::__END__
+	};
+	test_document q{
+		print 1;
+		CORE::__DATA__
+		not code
+	}, q{
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+		Statement
+		    Token::Separator      CORE::__DATA__
+		    Token::Data:              "not code\n"
+	};
+}
+
+# §45 -- `&` where a term is expected is the code sigil even before a
+# space and a block (toke.c yyl_ampersand): `& {sub { print "ok\n" }};`
+# prints ok.
+TODO: {
+	local $TODO = 'PCL §45: & {BLOCK} with a space is a bitwise and';
+
+	# & {BLOCK} at a statement start: & is a Cast
+	test_statement '& {sub { print "ok\n" }};', q{
+		Token::Cast                           &
+		Structure::Block
+		    Token::Structure                      {
+		    Statement
+		        Token::Word                           sub
+		        Structure::Block
+		            Token::Structure                      {
+		            Statement
+		                Token::Word                           print
+		                Token::Quote::Double                      "ok\n"
+		            Token::Structure                      }
+		    Token::Structure                      }
+		Token::Structure                          ;
+	};
+}
+
+# §46 -- the old package separator ' may open a sub name:
+# `sub 'Hello'_he_said { "hi" } print Hello::_he_said()` prints hi.
+TODO: {
+	local $TODO =
+	  'PCL §46: the \' package separator in a sub name lexes as a quote';
+
+	# sub 'Hello'_he_said: the name is one Word
+	test_statement "sub 'Hello'_he_said { \"hi\" }", q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           'Hello'_he_said
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "hi"
+		        Token::Structure                  }
+	};
+}
+
