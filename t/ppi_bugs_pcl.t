@@ -168,13 +168,9 @@ test_statement 'my $x : shared = 1;', q{
 # leaves the punctuation ones as Cast + Block{lone Operator}.  A
 # deref block holding exactly one Operator token can never be an expression, so
 # the fold is unambiguous.
-TODO: {
-	local $TODO =
-	  'PCL §9: ${ PUNCTUATION } is a variable, but lexes as Cast + Block';
-	test_statement '@{+}', q{
-		Token::Magic  @{+}
-	};
-}
+test_statement '@{+}', q{
+	Token::Magic  @{+}
+};
 
 # ── Bug 7: `for` takes only [my] $scalar, and swallows the rest of the file ────
 #
