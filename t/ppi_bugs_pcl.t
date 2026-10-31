@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 300 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 302 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4853,6 +4853,63 @@ TODO: {
 		    Token::Structure                       ;
 	};
 
+	# class / field / method / ADJUST build their statements
+	test_document
+"use feature 'class'; class P 1.0 :isa(Q) { field \$v :param = 1; method get { \$v } ADJUST { \$v++ } } class R; field \@w;",
+	  q{
+		Statement::Include
+		    Token::Word                          use
+		    Token::Word                              feature
+		    Token::Quote::Single                     'class'
+		    Token::Structure                         ;
+		Statement::Package
+		    Token::Word                          class
+		    Token::Word                              P
+		    Token::Number::Float                     1.0
+		    Token::Operator                          :
+		    Token::Word                              isa
+		    Structure::List
+		        Token::Structure                     (
+		        Statement::Expression
+		            Token::Word                          Q
+		        Token::Structure                     )
+		    Structure::Block
+		        Token::Structure                     {
+		        Statement::Variable
+		            Token::Word                          field
+		            Token::Symbol                            $v
+		            Token::Operator                          :
+		            Token::Word                              param
+		            Token::Operator                          =
+		            Token::Number                            1
+		            Token::Structure                         ;
+		        Statement::Sub
+		            Token::Word                          method
+		            Token::Word                              get
+		            Structure::Block
+		                Token::Structure                     {
+		                Statement
+		                    Token::Symbol                        $v
+		                Token::Structure                     }
+		        Statement::Scheduled
+		            Token::Word                          ADJUST
+		            Structure::Block
+		                Token::Structure                     {
+		                Statement
+		                    Token::Symbol                        $v
+		                    Token::Operator                          ++
+		                Token::Structure                     }
+		        Token::Structure                     }
+		Statement::Package
+		    Token::Word                          class
+		    Token::Word                              R
+		    Token::Structure                         ;
+		Statement::Variable
+		    Token::Word                          field
+		    Token::Symbol                            @w
+		    Token::Structure                         ;
+	};
+
 	# class NAME :isa(P): a class statement, and no label
 	test_document q{use feature 'class'; class Q :isa(P);}, q{
 		Statement::Include
@@ -4873,6 +4930,20 @@ TODO: {
 		    Token::Structure                   ;
 	};
 }
+
+# without the feature class is an ordinary word (control)
+test_statement 'class P { 1 } print 2;', q{
+	Token::Word            class
+	Token::Word                P
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Number          1
+	    Token::Structure       }
+	Token::Word                print
+	Token::Number              2
+	Token::Structure           ;
+};
 
 # §54 -- `*{EXPR}` names a glob through a dereference block (toke.c
 # yyl_star: the cast's block is a block), also as require's argument.
