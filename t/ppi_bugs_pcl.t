@@ -742,24 +742,20 @@ TODO: {
 		    Token::Word                       x
 	};
 }
-TODO: {
-	local $TODO = 'PCL §19: A call to a sub named x after a list operator is'
-	  . ' lexed as the repetition operator';
-	test_document 'my sub x { print "LEX\n" } x', q{
-		Statement::Sub
-		    Token::Word                       my
-		    Token::Word                           sub
-		    Token::Word                           x
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Word                       print
-		            Token::Quote::Double                  "LEX\n"
-		        Token::Structure                  }
-		Statement
-		    Token::Word                       x
-	};
-}
+test_document 'my sub x { print "LEX\n" } x', q{
+	Statement::Sub
+	    Token::Word                       my
+	    Token::Word                           sub
+	    Token::Word                           x
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Word                       print
+	            Token::Quote::Double                  "LEX\n"
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       x
+};
 
 # The `;` spelling proves the intent: one added semicolon and PPI lexes the
 # very same `x` as the Word it is.
@@ -4201,34 +4197,29 @@ TODO: {
 
 # §43 -- a lexical sub may be named like a keyword, and its name is then
 # a sub call: `my sub s { "S@_" } print s(1)` prints S1.
-TODO: {
-	local $TODO =
-	  'PCL §43: a lexical sub named like a keyword keeps the keyword lexing';
-
-	# my sub s ... s(1): a call, not a substitution
-	test_document 'my sub s { "S@_" } print s(1), "\n";', q{
-		Statement::Sub
-		    Token::Word                       my
-		    Token::Word                           sub
-		    Token::Word                           s
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Quote::Double              "S@_"
-		        Token::Structure                  }
-		Statement
-		    Token::Word                       print
-		    Token::Word                           s
-		    Structure::List
-		        Token::Structure                  (
-		        Statement::Expression
-		            Token::Number                     1
-		        Token::Structure                  )
-		    Token::Operator                       ,
-		    Token::Quote::Double                  "\n"
-		    Token::Structure                      ;
-	};
-}
+# my sub s ... s(1): a call, not a substitution
+test_document 'my sub s { "S@_" } print s(1), "\n";', q{
+	Statement::Sub
+	    Token::Word                       my
+	    Token::Word                           sub
+	    Token::Word                           s
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "S@_"
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       print
+	    Token::Word                           s
+	    Structure::List
+	        Token::Structure                  (
+	        Statement::Expression
+	            Token::Number                     1
+	        Token::Structure                  )
+	    Token::Operator                       ,
+	    Token::Quote::Double                  "\n"
+	    Token::Structure                      ;
+};
 
 # §44 -- CORE::__END__ and CORE::__DATA__ end the code like __END__ and
 # __DATA__: `print "x\n";\nCORE::__END__\nnot code` prints x.
@@ -4908,81 +4899,72 @@ test_document 'my @b = sort </tmp/x-1/y/*.pl>; print 1;', q{
 # { "X@_" } print y(2), x(5)` prints Y2X5 -- while after a term x is still
 # the repetition operator and after the block's } the keyword is back:
 # `{ my sub s { 1 } } s/a/b/` substitutes.
-TODO: {
-	local $TODO =
-	  'PCL §43: a lexical sub named like a keyword keeps the keyword lexing';
+# my sub y / my sub x: y(2) and x(5) are calls, 3 x 2 repeats
+test_document 'my sub y { 1 } my sub x { 2 } print y(2), x(5), 3 x 2;', q{
+	Statement::Sub
+	    Token::Word                    my
+	    Token::Word                        sub
+	    Token::Word                        y
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+	Statement::Sub
+	    Token::Word                    my
+	    Token::Word                        sub
+	    Token::Word                        x
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  2
+	        Token::Structure               }
+	Statement
+	    Token::Word                    print
+	    Token::Word                        y
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  2
+	        Token::Structure               )
+	    Token::Operator                    ,
+	    Token::Word                        x
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  5
+	        Token::Structure               )
+	    Token::Operator                    ,
+	    Token::Number                      3
+	    Token::Operator                    x
+	    Token::Number                      2
+	    Token::Structure                   ;
+};
 
-	# my sub y / my sub x: y(2) and x(5) are calls, 3 x 2 repeats
-	test_document 'my sub y { 1 } my sub x { 2 } print y(2), x(5), 3 x 2;', q{
-		Statement::Sub
-		    Token::Word                    my
-		    Token::Word                        sub
-		    Token::Word                        y
-		    Structure::Block
-		        Token::Structure               {
-		        Statement
-		            Token::Number                  1
-		        Token::Structure               }
-		Statement::Sub
-		    Token::Word                    my
-		    Token::Word                        sub
-		    Token::Word                        x
-		    Structure::Block
-		        Token::Structure               {
-		        Statement
-		            Token::Number                  2
-		        Token::Structure               }
-		Statement
-		    Token::Word                    print
-		    Token::Word                        y
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Number                  2
-		        Token::Structure               )
-		    Token::Operator                    ,
-		    Token::Word                        x
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Number                  5
-		        Token::Structure               )
-		    Token::Operator                    ,
-		    Token::Number                      3
-		    Token::Operator                    x
-		    Token::Number                      2
-		    Token::Structure                   ;
-	};
-}
-TODO: {
-	local $TODO =
-	  'PCL §43: a lexical sub named like a keyword keeps the keyword lexing';
-
-	# after the block of my sub s, s/a/b/ substitutes again
-	test_document '{ my sub s { 1 } s(1); } s/a/b/;', q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure                       {
-		        Statement::Sub
-		            Token::Word                            my
-		            Token::Word                                sub
-		            Token::Word                                s
-		            Structure::Block
-		                Token::Structure                       {
-		                Statement
-		                    Token::Number                          1
-		                Token::Structure                       }
-		        Statement
-		            Token::Word                            s
-		            Structure::List
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Number                          1
-		                Token::Structure                       )
-		            Token::Structure                           ;
-		        Token::Structure                       }
-		Statement
-		    Token::Regexp::Substitute              s/a/b/
-		    Token::Structure                           ;
-	};
-}
+# after the block of my sub s, s/a/b/ substitutes again
+test_document '{ my sub s { 1 } s(1); } s/a/b/;', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure                       {
+	        Statement::Sub
+	            Token::Word                            my
+	            Token::Word                                sub
+	            Token::Word                                s
+	            Structure::Block
+	                Token::Structure                       {
+	                Statement
+	                    Token::Number                          1
+	                Token::Structure                       }
+	        Statement
+	            Token::Word                            s
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Number                          1
+	                Token::Structure                       )
+	            Token::Structure                           ;
+	        Token::Structure                       }
+	Statement
+	    Token::Regexp::Substitute              s/a/b/
+	    Token::Structure                           ;
+};
