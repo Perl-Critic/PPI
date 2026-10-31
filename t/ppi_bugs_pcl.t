@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 266 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 271 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4354,3 +4354,98 @@ test_statement 'sub f { my $c = 0 ? ref shift : shift; $c }', q{
 		  'a standalone tokenizer: the tokens are the same when $/ is undef';
 	}
 }
+
+# §14, the after-a-block half: after the } of a block that opens a
+# statement or that map, grep or sort takes perl expects a term, so <...> is
+# a readline or a glob whatever it holds.  perl: my %h; my @l = map {
+# $h{$_}++ } <DATA> reads DATA.  After a subscript's } or a do block's }
+# (the controls) the < compares.
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+
+	# a glob after a map block
+	test_statement 'my @l = map { $h{$_}++ } <op/*>;', q{
+		Statement::Variable
+		    Token::Word                            my
+		    Token::Symbol                              @l
+		    Token::Operator                            =
+		    Token::Word                                map
+		    Structure::Block
+		        Token::Structure                       {
+		        Statement
+		            Token::Symbol                          $h
+		            Structure::Subscript
+		                Token::Structure                       {
+		                Statement::Expression
+		                    Token::Magic                           $_
+		                Token::Structure                       }
+		            Token::Operator                            ++
+		        Token::Structure                       }
+		    Token::QuoteLike::Readline                 <op/*>
+		    Token::Structure                           ;
+	};
+
+	# a readline after a grep block
+	test_statement 'my @m = grep { 1 } <$fh>;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @m
+		    Token::Operator                     =
+		    Token::Word                         grep
+		    Structure::Block
+		        Token::Structure                {
+		        Statement
+		            Token::Number                   1
+		        Token::Structure                }
+		    Token::QuoteLike::Readline          <$fh>
+		    Token::Structure                    ;
+	};
+}
+
+# a readline after a statement block (PPI already read <WORD> after any })
+test_document 'if ($x) { } <STDIN>;', q{
+	Statement::Compound
+	    Token::Word                     if
+	    Structure::Condition
+	        Token::Structure                (
+	        Statement::Expression
+	            Token::Symbol                   $x
+	        Token::Structure                )
+	    Structure::Block
+	        Token::Structure                {
+	        Token::Structure                }
+	Statement
+	    Token::QuoteLike::Readline      <STDIN>
+	    Token::Structure                    ;
+};
+
+# less-than after a subscript (control)
+test_statement '$x = $h{a} < $b;', q{
+	Token::Symbol              $x
+	Token::Operator                =
+	Token::Symbol                  $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                <
+	Token::Symbol                  $b
+	Token::Structure               ;
+};
+
+# less-than after a do block (control)
+test_statement '$w = do { 1 } < 2;', q{
+	Token::Symbol          $w
+	Token::Operator            =
+	Token::Word                do
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Number          1
+	    Token::Structure       }
+	Token::Operator            <
+	Token::Number              2
+	Token::Structure           ;
+};
