@@ -9,6 +9,8 @@ Revision history for Perl extension PPI
 	  terminator
 	- fix misparse of a continue statement after a loop as the start of its
 	  continue block, as in when (1) { for (@x) { ... } continue; }
+	- fix misparse of the continue block of a bare block as a new statement,
+	  as in { ... } continue { ... }
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is

@@ -142,7 +142,6 @@ CONTINUE_AFTER_LOOP: {
 		@continue_statement,
 	];
 
-	$TODO = "misparse of the continue block of a bare block as a new statement";
 	test_document "{ 1 } continue {} 1;" => [
 		"PPI::Statement::Compound" => "{ 1 } continue {}",
 		"PPI::Structure::Block"    => "{ 1 }",
@@ -156,5 +155,4 @@ CONTINUE_AFTER_LOOP: {
 		"PPI::Token::Number"    => "1",
 		"PPI::Token::Structure" => ";",
 	];
-	undef $TODO;
 }

@@ -57,9 +57,7 @@ code_is open => 'try { 1 } catch ($e)',                "try statement with catch
 code_is open => "{ 1 } continue",                      "bare block with continue and no block";
 code_is open => "{ 1 } continue {",                    "bare block with continue and unclosed brace";
 
-$TODO = "misparse of the continue block of a bare block as a new statement";
 code_is done => "{ 1 } continue { 2 }", "bare block with continue block";
-undef $TODO;
 
 
 
