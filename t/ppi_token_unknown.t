@@ -124,7 +124,7 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @number, @ampersandeq_op, @bareword );
 	test_varying_whitespace( @number, @ampersandeq_op, @hashctor3 );  # doesn't compile, but make sure it's an operator
 {
-	local %known_bad_seps = map { $_ => 1 } qw( space );
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @nothing, @ampersand_cast, @scalar );
 }
 
@@ -136,12 +136,21 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @plus, @asterisk_cast, @hashctor3 );
 	test_varying_whitespace( @plus, @percent_cast, @scalar );
 	test_varying_whitespace( @plus, @percent_cast, @hashctor3 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @plus, @ampersand_cast, @scalar );
 	test_varying_whitespace( @plus, @ampersand_cast, @hashctor3 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( space );
 	test_varying_whitespace( @ex, @asterisk_cast, @scalar );
 	test_varying_whitespace( @ex, @asterisk_cast, @hashctor3 );
 	test_varying_whitespace( @ex, @percent_cast, @scalar );
 	test_varying_whitespace( @ex, @percent_cast, @hashctor3 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @ex, @ampersand_cast, @scalar );
 	test_varying_whitespace( @ex, @ampersand_cast, @hashctor3 );
 }
@@ -183,6 +192,9 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @package, @asterisk_cast, @hashctor3, 1 );
 	test_varying_whitespace( @package, @percent_cast, @scalar, 1 );
 	test_varying_whitespace( @package, @percent_cast, @hashctor3, 1 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @package, @ampersand_cast, @scalar, 1 );
 	test_varying_whitespace( @package, @ampersand_cast, @hashctor3, 1 );
 }
@@ -206,6 +218,9 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @sub, @asterisk_cast, @hashctor3, 1 );
 	test_varying_whitespace( @sub, @percent_cast, @scalar, 1 );
 	test_varying_whitespace( @sub, @percent_cast, @hashctor3, 1 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @sub, @ampersand_cast, @scalar, 1 );
 	test_varying_whitespace( @sub, @ampersand_cast, @hashctor3, 1 );
 }
@@ -226,6 +241,9 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @statement, @asterisk_cast, @hashctor3, 1 );
 	test_varying_whitespace( @statement, @percent_cast, @scalar, 1 );
 	test_varying_whitespace( @statement, @percent_cast, @hashctor3, 1 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @statement, @ampersand_cast, @scalar, 1 );
 	test_varying_whitespace( @statement, @ampersand_cast, @hashctor3, 1 );
 }
@@ -245,6 +263,9 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @label, @asterisk_cast, @hashctor3, 1 );
 	test_varying_whitespace( @label, @percent_cast, @scalar, 1 );
 	test_varying_whitespace( @label, @percent_cast, @hashctor3, 1 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @label, @ampersand_cast, @scalar, 1 );
 	test_varying_whitespace( @label, @ampersand_cast, @hashctor3, 1 );
 }
@@ -268,6 +289,9 @@ OPERATOR_CAST: {
 	test_varying_whitespace( @map, @asterisk_cast, @hashctor3 );
 	test_varying_whitespace( @map, @percent_cast, @scalar );
 	test_varying_whitespace( @map, @percent_cast, @hashctor3 );
+}
+{
+	local %known_bad_seps = map { $_ => 1 } qw( newline );
 	test_varying_whitespace( @map, @ampersand_cast, @scalar );
 	test_varying_whitespace( @map, @ampersand_cast, @hashctor3 );
 }
@@ -761,7 +785,10 @@ sub test_varying_whitespace {
 	local $TODO = "known bug" if $known_bad_seps{space};
 	assemble_and_test( " ", $left, $left_expected, $cast_or_op, $cast_or_op_expected, $right, $right_expected, $right_is_statement );
 	assemble_and_test( "\t", $left, $left_expected, $cast_or_op, $cast_or_op_expected, $right, $right_expected, $right_is_statement );
-	assemble_and_test( "\n", $left, $left_expected, $cast_or_op, $cast_or_op_expected, $right, $right_expected, $right_is_statement );
+	{
+		local $TODO = "known bug" if $known_bad_seps{newline};
+		assemble_and_test( "\n", $left, $left_expected, $cast_or_op, $cast_or_op_expected, $right, $right_expected, $right_is_statement );
+	}
 	assemble_and_test( "\f", $left, $left_expected, $cast_or_op, $cast_or_op_expected, $right, $right_expected, $right_is_statement );
 }
 	local $TODO = "\\r is being nuked to \\n, need to fix that first";

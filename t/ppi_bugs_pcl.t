@@ -4299,26 +4299,22 @@ test_document q{
 # §45 -- `&` where a term is expected is the code sigil even before a
 # space and a block (toke.c yyl_ampersand): `& {sub { print "ok\n" }};`
 # prints ok.
-TODO: {
-	local $TODO = 'PCL §45: & {BLOCK} with a space is a bitwise and';
-
-	# & {BLOCK} at a statement start: & is a Cast
-	test_statement '& {sub { print "ok\n" }};', q{
-		Token::Cast                           &
-		Structure::Block
-		    Token::Structure                      {
-		    Statement
-		        Token::Word                           sub
-		        Structure::Block
-		            Token::Structure                      {
-		            Statement
-		                Token::Word                           print
-		                Token::Quote::Double                      "ok\n"
-		            Token::Structure                      }
-		    Token::Structure                      }
-		Token::Structure                          ;
-	};
-}
+# & {BLOCK} at a statement start: & is a Cast
+test_statement '& {sub { print "ok\n" }};', q{
+	Token::Cast                           &
+	Structure::Block
+	    Token::Structure                      {
+	    Statement
+	        Token::Word                           sub
+	        Structure::Block
+	            Token::Structure                      {
+	            Statement
+	                Token::Word                           print
+	                Token::Quote::Double                      "ok\n"
+	            Token::Structure                      }
+	    Token::Structure                      }
+	Token::Structure                          ;
+};
 
 # §46 -- the old package separator ' may open a sub name:
 # `sub 'Hello'_he_said { "hi" } print Hello::_he_said()` prints hi.
