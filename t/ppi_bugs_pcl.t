@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 295 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 296 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4900,3 +4900,29 @@ test_statement 'require *{"\0a"};', q{
 	        Token::Structure                  }
 	    Token::Structure                      ;
 };
+
+# §14, the list-operator half: after a builtin that takes an operand (sort,
+# reverse, print, return) perl expects a term, so `<...>` is a readline or a
+# glob whatever it holds (toke.c yyl_leftpointy), even a path with a -DIGIT
+# in it: `my @b = sort </tmp/x-1/y/*.pl>; print 1;` globs and prints 1.
+# Read as a less-than, the - became an operator, the 1 a Number and the y/
+# a transliteration that swallowed the next statement.
+TODO: {
+	local $TODO = 'PCL §14: <FH> / <glob> after a list operator or a block is'
+	  . ' lexed as < … >';
+
+	# sort </tmp/x-1/y/*.pl>: the glob after sort is one readline
+	test_document 'my @b = sort </tmp/x-1/y/*.pl>; print 1;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @b
+		    Token::Operator                     =
+		    Token::Word                         sort
+		    Token::QuoteLike::Readline          </tmp/x-1/y/*.pl>
+		    Token::Structure                    ;
+		Statement
+		    Token::Word                     print
+		    Token::Number                       1
+		    Token::Structure                    ;
+	};
+}
