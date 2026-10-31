@@ -67,28 +67,23 @@ BRACED_PUNCTUATION_VARIABLES: {
 	tokens_are '${$x}',
 	  [ Cast => '$', Structure => '{', Symbol => '$x', Structure => '}' ];
 	symbol_names_are '${^MATCH}', [ '${^MATCH}', '${^MATCH}' ];
-
-  TODO: {
-		local $TODO =
-		  "GH#452: braces around a punctuation name are that variable";
-		tokens_are '${$}',   [ Magic => '${$}' ];
-		tokens_are '${ $ }', [ Magic => '${ $ }' ];
-		tokens_are '${!}',   [ Magic => '${!}' ];
-		tokens_are '@{+}',   [ Magic => '@{+}' ];
-		tokens_are '%{-}',   [ Magic => '%{-}' ];
-		tokens_are '${$}[0]', [    #
-			Magic  => '${$}', Structure => '[',    #
-			Number => '0',    Structure => ']'     #
-		];
-		tokens_are 'my $var = ${$} . ".txt";', [    #
-			Word            => 'my',     Whitespace => ' ',    #
-			Symbol          => '$var',   Whitespace => ' ',    #
-			Operator        => '=',      Whitespace => ' ',    #
-			Magic           => '${$}',   Whitespace => ' ',    #
-			Operator        => '.',      Whitespace => ' ',    #
-			'Quote::Double' => '".txt"', Structure  => ';'     #
-		];
-	}
+	tokens_are '${$}',   [ Magic => '${$}' ];
+	tokens_are '${ $ }', [ Magic => '${ $ }' ];
+	tokens_are '${!}',   [ Magic => '${!}' ];
+	tokens_are '@{+}',   [ Magic => '@{+}' ];
+	tokens_are '%{-}',   [ Magic => '%{-}' ];
+	tokens_are '${$}[0]', [    #
+		Magic  => '${$}', Structure => '[',    #
+		Number => '0',    Structure => ']'     #
+	];
+	tokens_are 'my $var = ${$} . ".txt";', [    #
+		Word            => 'my',     Whitespace => ' ',    #
+		Symbol          => '$var',   Whitespace => ' ',    #
+		Operator        => '=',      Whitespace => ' ',    #
+		Magic           => '${$}',   Whitespace => ' ',    #
+		Operator        => '.',      Whitespace => ' ',    #
+		'Quote::Double' => '".txt"', Structure  => ';'     #
+	];
 
   TODO: {
 		local $TODO =

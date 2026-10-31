@@ -136,6 +136,8 @@ sub __TOKENIZER__on_char {
 				$t->{class} = $t->{token}->set_class( 'Magic' );
 				return 1;
 			}
+			return $t->_finalize_token->__TOKENIZER__on_char( $t )
+			  if _braced_punct_magic( $t, '$' );
 		}
 
 		# Must be a cast
@@ -180,6 +182,8 @@ sub __TOKENIZER__on_char {
 				$t->{class} = $t->{token}->set_class( 'Magic' );
 				return 1;
 			}
+			return $t->_finalize_token->__TOKENIZER__on_char( $t )
+			  if _braced_punct_magic( $t, '@' );
 		}
 
 		# Must be a cast
@@ -240,6 +244,8 @@ sub __TOKENIZER__on_char {
 				$t->{class} = $t->{token}->set_class( 'Magic' );
 				return 1;
 			}
+			return $t->_finalize_token->__TOKENIZER__on_char( $t )
+			  if _braced_punct_magic( $t, '%' );
 		}
 
 		return $self->_as_cast_or_op($t) if $self->_is_cast_or_op($char);
@@ -332,6 +338,23 @@ sub __TOKENIZER__on_char {
 
 	# erm...
 	PPI::Exception->throw('Unknown value in PPI::Token::Unknown token');
+}
+
+# Make a Magic token of a punctuation variable written in braces, like
+# ${ + }, @{+} or %{-}, because perl reads these as $+, @+ and %- (toke.c's
+# scan_ident takes the name from inside the braces), as it does ${^MATCH}.
+# The token keeps the braces, so the source round-trips.  Expects the
+# cursor on the opening brace, and returns true if it made the token.
+sub _braced_punct_magic {
+	my ( $t, $sigil ) = @_;
+	pos $t->{line} = $t->{line_cursor};
+	return 0 if $t->{line} !~ m/\G(\{[ \t]*([^\w\s{}])[ \t]*\})/gc;
+	my ( $text, $name ) = ( $1, $2 );
+	return 0 if !$MAGIC{ $sigil . $name };
+	$t->{token}->{content} .= $text;
+	$t->{line_cursor} += length $text;
+	$t->{class} = $t->{token}->set_class( 'Magic' );
+	return 1;
 }
 
 sub _is_cast_or_op {

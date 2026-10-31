@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- parse punctuation variables written with braces, like ${$}, @{+}
+	  and %{-}, as one variable, instead of a cast and a block that can
+	  run to the end of the document (GH#452)
 
 1.293   2026-12-15 17:37:26Z
 	- fail parse on references to undef or to another reference again,
