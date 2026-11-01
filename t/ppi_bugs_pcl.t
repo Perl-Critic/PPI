@@ -4172,9 +4172,7 @@ test_statement 'foo::::bar();', q{
 # §42 -- a here-doc introduced inside a quote-like body takes its body
 # from the lines after the statement, as anywhere else:
 # `$_ = "a"; s/a/<<END/e;\nfoo\nEND\nprint;` prints foo.
-TODO: {
-	local $TODO =
-	  'PCL §42: a here-doc inside a quote-like body does not consume its body';
+{
 	test_document q{
 		$_ = 'a'; s/a/<<END/e;
 		foo
