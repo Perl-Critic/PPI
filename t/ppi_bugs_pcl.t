@@ -5104,130 +5104,125 @@ test_statement 'if ($x) { 1 } elsif ($y) { 2 }', q{
 # whatever follows it (toke.c yyl_leftcurly, block_expectation: "treat it
 # as a term to make ${{...}}{k} ... dwim"):
 # `my @c = map { { %$_, x => 1 } } ({a => 1}); print scalar(@c)` prints 1.
-TODO: {
-	local $TODO = 'PCL §59: a { first inside a map / grep / sort or dereference'
-	  . ' block is a Block';
+# the inner { is an anonymous hash
+test_statement 'my @c = map { { %$_, x => 1 } } @l;', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            @c
+	    Token::Operator                          =
+	    Token::Word                              map
+	    Structure::Block
+	        Token::Structure                     {
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                     {
+	                Statement
+	                    Token::Cast                          %
+	                    Token::Magic                         $_
+	                    Token::Operator                      ,
+	                    Token::Word                          x
+	                    Token::Operator                      =>
+	                    Token::Number                        1
+	                Token::Structure                     }
+	        Token::Structure                     }
+	    Token::Symbol                            @l
+	    Token::Structure                         ;
+};
 
-	# the inner { is an anonymous hash
-	test_statement 'my @c = map { { %$_, x => 1 } } @l;', q{
-		Statement::Variable
-		    Token::Word                          my
-		    Token::Symbol                            @c
-		    Token::Operator                          =
-		    Token::Word                              map
-		    Structure::Block
-		        Token::Structure                     {
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                     {
-		                Statement
-		                    Token::Cast                          %
-		                    Token::Magic                         $_
-		                    Token::Operator                      ,
-		                    Token::Word                          x
-		                    Token::Operator                      =>
-		                    Token::Number                        1
-		                Token::Structure                     }
-		        Token::Structure                     }
-		    Token::Symbol                            @l
-		    Token::Structure                         ;
-	};
+# the inner { is an anonymous hash
+test_statement 'my @c = map { { $_, 1 } } @l;', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            @c
+	    Token::Operator                          =
+	    Token::Word                              map
+	    Structure::Block
+	        Token::Structure                     {
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                     {
+	                Statement
+	                    Token::Magic                         $_
+	                    Token::Operator                      ,
+	                    Token::Number                        1
+	                Token::Structure                     }
+	        Token::Structure                     }
+	    Token::Symbol                            @l
+	    Token::Structure                         ;
+};
 
-	# the inner { is an anonymous hash
-	test_statement 'my @c = map { { $_, 1 } } @l;', q{
-		Statement::Variable
-		    Token::Word                          my
-		    Token::Symbol                            @c
-		    Token::Operator                          =
-		    Token::Word                              map
-		    Structure::Block
-		        Token::Structure                     {
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                     {
-		                Statement
-		                    Token::Magic                         $_
-		                    Token::Operator                      ,
-		                    Token::Number                        1
-		                Token::Structure                     }
-		        Token::Structure                     }
-		    Token::Symbol                            @l
-		    Token::Structure                         ;
-	};
+# the inner { is an anonymous hash
+test_statement 'my @g = grep { { $_, 1 } } @l;', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            @g
+	    Token::Operator                          =
+	    Token::Word                              grep
+	    Structure::Block
+	        Token::Structure                     {
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                     {
+	                Statement
+	                    Token::Magic                         $_
+	                    Token::Operator                      ,
+	                    Token::Number                        1
+	                Token::Structure                     }
+	        Token::Structure                     }
+	    Token::Symbol                            @l
+	    Token::Structure                         ;
+};
 
-	# the inner { is an anonymous hash
-	test_statement 'my @g = grep { { $_, 1 } } @l;', q{
-		Statement::Variable
-		    Token::Word                          my
-		    Token::Symbol                            @g
-		    Token::Operator                          =
-		    Token::Word                              grep
-		    Structure::Block
-		        Token::Structure                     {
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                     {
-		                Statement
-		                    Token::Magic                         $_
-		                    Token::Operator                      ,
-		                    Token::Number                        1
-		                Token::Structure                     }
-		        Token::Structure                     }
-		    Token::Symbol                            @l
-		    Token::Structure                         ;
-	};
+# the inner { is an anonymous hash
+test_statement 'my @c = map({ { %$_ } } @l);', q{
+	Statement::Variable
+	    Token::Word                                 my
+	    Token::Symbol                                   @c
+	    Token::Operator                                 =
+	    Token::Word                                     map
+	    Structure::List
+	        Token::Structure                            (
+	        Statement
+	            Structure::Block
+	                Token::Structure                            {
+	                Statement
+	                    Structure::Constructor
+	                        Token::Structure                            {
+	                        Statement
+	                            Token::Cast                                 %
+	                            Token::Magic                                $_
+	                        Token::Structure                            }
+	                Token::Structure                            }
+	            Token::Symbol                               @l
+	        Token::Structure                            )
+	    Token::Structure                                ;
+};
 
-	# the inner { is an anonymous hash
-	test_statement 'my @c = map({ { %$_ } } @l);', q{
-		Statement::Variable
-		    Token::Word                                 my
-		    Token::Symbol                                   @c
-		    Token::Operator                                 =
-		    Token::Word                                     map
-		    Structure::List
-		        Token::Structure                            (
-		        Statement
-		            Structure::Block
-		                Token::Structure                            {
-		                Statement
-		                    Structure::Constructor
-		                        Token::Structure                            {
-		                        Statement
-		                            Token::Cast                                 %
-		                            Token::Magic                                $_
-		                        Token::Structure                            }
-		                Token::Structure                            }
-		            Token::Symbol                               @l
-		        Token::Structure                            )
-		    Token::Structure                                ;
-	};
-
-	# the inner { is an anonymous hash
-	test_statement 'my $v = ${ { $k, 1 } }{a};', q{
-		Statement::Variable
-		    Token::Word                          my
-		    Token::Symbol                            $v
-		    Token::Operator                          =
-		    Token::Cast                              $
-		    Structure::Block
-		        Token::Structure                     {
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                     {
-		                Statement
-		                    Token::Symbol                        $k
-		                    Token::Operator                      ,
-		                    Token::Number                        1
-		                Token::Structure                     }
-		        Token::Structure                     }
-		    Structure::Subscript
-		        Token::Structure                     {
-		        Statement::Expression
-		            Token::Word                          a
-		        Token::Structure                     }
-		    Token::Structure                         ;
-	};
-}
+# the inner { is an anonymous hash
+test_statement 'my $v = ${ { $k, 1 } }{a};', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            $v
+	    Token::Operator                          =
+	    Token::Cast                              $
+	    Structure::Block
+	        Token::Structure                     {
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                     {
+	                Statement
+	                    Token::Symbol                        $k
+	                    Token::Operator                      ,
+	                    Token::Number                        1
+	                Token::Structure                     }
+	        Token::Structure                     }
+	    Structure::Subscript
+	        Token::Structure                     {
+	        Statement::Expression
+	            Token::Word                          a
+	        Token::Structure                     }
+	    Token::Structure                         ;
+};
 
 # a block where perl starts a statement (control)
 test_statement 'my @c = map {; { $_, 1 } } @l;', q{
