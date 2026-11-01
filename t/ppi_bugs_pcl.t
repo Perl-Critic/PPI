@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 302 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 308 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -5051,4 +5051,53 @@ test_document '{ my sub s { 1 } s(1); } s/a/b/;', q{
 	Statement
 	    Token::Regexp::Substitute              s/a/b/
 	    Token::Structure                           ;
+};
+
+# §58 -- a METHOD named like a condition keyword: a word after -> is a
+# method name (toke.c reads it where it expects an operator), so the ( after
+# it holds the method's arguments, as after any other method name:
+# `sub F::if { "if$_[1]" } print F->if(1)` prints if1.
+TODO: {
+	local $TODO = 'PCL §58: the ( after a method named if / elsif / unless /'
+	  . ' while / until is a Condition';
+	for my $kw (qw( if elsif unless while until )) {
+		test_statement "\$f->$kw(1);", qq{
+			Token::Symbol              \$f
+			Token::Operator                ->
+			Token::Word                    $kw
+			Structure::List
+			    Token::Structure           (
+			    Statement::Expression
+			        Token::Number              1
+			    Token::Structure           )
+			Token::Structure               ;
+		};
+	}
+}
+
+# if (...) / elsif (...): conditions (control)
+test_statement 'if ($x) { 1 } elsif ($y) { 2 }', q{
+	Statement::Compound
+	    Token::Word                    if
+	    Structure::Condition
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $x
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+	    Token::Word                        elsif
+	    Structure::Condition
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $y
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  2
+	        Token::Structure               }
 };
