@@ -5057,22 +5057,18 @@ test_document '{ my sub s { 1 } s(1); } s/a/b/;', q{
 # method name (toke.c reads it where it expects an operator), so the ( after
 # it holds the method's arguments, as after any other method name:
 # `sub F::if { "if$_[1]" } print F->if(1)` prints if1.
-TODO: {
-	local $TODO = 'PCL §58: the ( after a method named if / elsif / unless /'
-	  . ' while / until is a Condition';
-	for my $kw (qw( if elsif unless while until )) {
-		test_statement "\$f->$kw(1);", qq{
-			Token::Symbol              \$f
-			Token::Operator                ->
-			Token::Word                    $kw
-			Structure::List
-			    Token::Structure           (
-			    Statement::Expression
-			        Token::Number              1
-			    Token::Structure           )
-			Token::Structure               ;
-		};
-	}
+for my $kw (qw( if elsif unless while until )) {
+	test_statement "\$f->$kw(1);", qq{
+		Token::Symbol              \$f
+		Token::Operator                ->
+		Token::Word                    $kw
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Number              1
+		    Token::Structure           )
+		Token::Structure               ;
+	};
 }
 
 # if (...) / elsif (...): conditions (control)
