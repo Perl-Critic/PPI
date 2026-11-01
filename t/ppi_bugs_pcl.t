@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 315 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 321 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4193,7 +4193,105 @@ TODO: {
 		    Token::Word                    print
 		    Token::Structure                   ;
 	};
+
+	# a regex code block introduces a here-doc too (t/base/lex.t)
+	test_document q{
+		print 1 unless qr/(?{<<END})/ eq 'x';
+		foo
+		END
+		print 2;
+	}, q{
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Word                       unless
+		    Token::QuoteLike::Regexp          qr/(?{<<END})/
+		    Token::Operator                   eq
+		    Token::Quote::Single              'x'
+		    Token::Structure                  ;
+		Statement
+		    Token::Word                   print
+		    Token::Number                     2
+		    Token::Structure                  ;
+	};
+
+	# two markers in the replacement and a here-doc after it: the bodies
+	# follow in the order of their markers
+	is first_heredoc_body(
+		"s/a/<<A . <<B/e; print <<C;\na\nA\nb\nB\nc\nC\nprint 4;\n"), "c\n",
+	  's/a/<<A . <<B/e; print <<C: C reads its own body';
 }
+
+sub first_heredoc_body {
+	my $doc = PPI::Document->new( \$_[0] ) or return '';
+	my ($heredoc) = @{ $doc->find('PPI::Token::HereDoc') || [] };
+	return $heredoc ? join( '', $heredoc->heredoc ) : '';
+}
+
+# the bodies a quote-like takes are written back by serialize, and counted
+# by the locations
+test_document q{
+	s/a/<<A . <<B/e; print <<C;
+	a
+	A
+	b
+	B
+	c
+	C
+	print 4;
+}, q{
+	Statement
+	    Token::Regexp::Substitute      s/a/<<A . <<B/e
+	    Token::Structure                   ;
+	Statement
+	    Token::Word                    print
+	    Token::HereDoc                     <<C
+	    Token::Structure                   ;
+	Statement
+	    Token::Word                    print
+	    Token::Number                      4
+	    Token::Structure                   ;
+};
+is last_significant_line(
+	"s/a/<<A . <<B/e; print <<C;\na\nA\nb\nB\nc\nC\nprint 4;\n"), 8,
+  'the statement after the bodies is on line 8';
+
+sub last_significant_line {
+	my $doc = PPI::Document->new( \$_[0] ) or return 0;
+	$doc->index_locations;
+	return ( grep { $_->significant } $doc->tokens )[-1]->location->[0];
+}
+
+# a marker on an earlier line of the token has its body inside the token,
+# and 1 << 2 is a shift
+# a here-doc body inside the replacement, or a shift: round-trips (control)
+test_document q{
+	s/a/<<END
+	foo
+	END
+	/e; print 6;
+}, q{
+	Statement
+	    Token::Regexp::Substitute:      "s/a/<<END\nfoo\nEND\n/e"
+	    Token::Structure                    ;
+	Statement
+	    Token::Word                     print
+	    Token::Number                       6
+	    Token::Structure                    ;
+};
+
+# a here-doc body inside the replacement, or a shift: round-trips (control)
+test_document q{
+	s/a/1 << 2/e; print 7;
+}, q{
+	Statement
+	    Token::Regexp::Substitute      s/a/1 << 2/e
+	    Token::Structure                   ;
+	Statement
+	    Token::Word                    print
+	    Token::Number                      7
+	    Token::Structure                   ;
+};
 
 # §43 -- a lexical sub may be named like a keyword, and its name is then
 # a sub call: `my sub s { "S@_" } print s(1)` prints S1.
