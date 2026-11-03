@@ -5597,72 +5597,67 @@ test_statement 'my @c = do { { $_, 1 } };', q{
 # `state`) a `:` starts the attribute list as after `sub NAME` (toke.c
 # yyl_sub, the same path for both):
 # `my $x = 43; my sub y :prototype() {$x} print y, "\n"` prints 43.
-TODO: {
-	local $TODO =
-	  'PCL §60: the attribute after my sub NAME is an Operator and a Word';
+# the attribute is an Attribute
+test_statement 'my sub y :prototype() {$x}', q{
+	Statement::Sub
+	    Token::Word                my
+	    Token::Word                    sub
+	    Token::Word                    y
+	    Token::Operator                :
+	    Token::Attribute               prototype()
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $x
+	        Token::Structure           }
+};
 
-	# the attribute is an Attribute
-	test_statement 'my sub y :prototype() {$x}', q{
-		Statement::Sub
-		    Token::Word                my
-		    Token::Word                    sub
-		    Token::Word                    y
-		    Token::Operator                :
-		    Token::Attribute               prototype()
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Symbol              $x
-		        Token::Structure           }
-	};
+# the attribute is an Attribute
+test_statement 'state sub z :prototype($) { 1 }', q{
+	Statement::Sub
+	    Token::Word                state
+	    Token::Word                    sub
+	    Token::Word                    z
+	    Token::Operator                :
+	    Token::Attribute               prototype($)
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
 
-	# the attribute is an Attribute
-	test_statement 'state sub z :prototype($) { 1 }', q{
-		Statement::Sub
-		    Token::Word                state
-		    Token::Word                    sub
-		    Token::Word                    z
-		    Token::Operator                :
-		    Token::Attribute               prototype($)
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-	};
+# the attribute is an Attribute
+test_statement 'our sub w :lvalue { $v }', q{
+	Statement::Sub
+	    Token::Word                our
+	    Token::Word                    sub
+	    Token::Word                    w
+	    Token::Operator                :
+	    Token::Attribute               lvalue
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $v
+	        Token::Structure           }
+};
 
-	# the attribute is an Attribute
-	test_statement 'our sub w :lvalue { $v }', q{
-		Statement::Sub
-		    Token::Word                our
-		    Token::Word                    sub
-		    Token::Word                    w
-		    Token::Operator                :
-		    Token::Attribute               lvalue
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Symbol              $v
-		        Token::Structure           }
-	};
-
-	# the attribute is an Attribute
-	test_statement 'my sub u :prototype($) :lvalue { $v }', q{
-		Statement::Sub
-		    Token::Word                my
-		    Token::Word                    sub
-		    Token::Word                    u
-		    Token::Operator                :
-		    Token::Attribute               prototype($)
-		    Token::Operator                :
-		    Token::Attribute               lvalue
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Symbol              $v
-		        Token::Structure           }
-	};
-}
+# the attribute is an Attribute
+test_statement 'my sub u :prototype($) :lvalue { $v }', q{
+	Statement::Sub
+	    Token::Word                my
+	    Token::Word                    sub
+	    Token::Word                    u
+	    Token::Operator                :
+	    Token::Attribute               prototype($)
+	    Token::Operator                :
+	    Token::Attribute               lvalue
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $v
+	        Token::Structure           }
+};
 
 # the attribute is an Attribute (control)
 test_statement 'sub n :prototype($) { 1 }', q{
