@@ -4359,35 +4359,30 @@ test_document q{
 # ... and an argument line that opens a { runs to its matching } -- the block
 # is code, where a lone . may close a NESTED format (perlform; perl's
 # t/op/write.t 'nested formats').
-TODO: {
-	local $TODO =
-	  'PCL §40: a lone . inside the braces of an argument line ends the format';
-
 # a nested format inside an argument block: the format and write are two statements
-	test_document q{
-		format NEST =
-		@<<<
-		{
-		    format BIRDS =
-		@<<<<<
-		$b;
-		.
-		    "nest"
-		}
-		.
-		write NEST;
-	}, q{
-		Statement
-		    Token::Word           format
-		    Token::Word               NEST
-		    Token::Operator           =
-		    Token::Format:            "\@<<<\n{\n    format BIRDS =\n\@<<<<<\n\$b;\n.\n    \"nest\"\n}\n.\n"
-		Statement
-		    Token::Word           write
-		    Token::Word               NEST
-		    Token::Structure          ;
-	};
-}
+test_document q{
+	format NEST =
+	@<<<
+	{
+	    format BIRDS =
+	@<<<<<
+	$b;
+	.
+	    "nest"
+	}
+	.
+	write NEST;
+}, q{
+	Statement
+	    Token::Word           format
+	    Token::Word               NEST
+	    Token::Operator           =
+	    Token::Format:            "\@<<<\n{\n    format BIRDS =\n\@<<<<<\n\$b;\n.\n    \"nest\"\n}\n.\n"
+	Statement
+	    Token::Word           write
+	    Token::Word               NEST
+	    Token::Structure          ;
+};
 
 # a { opening a PICTURE line is text (control)
 test_document q[
