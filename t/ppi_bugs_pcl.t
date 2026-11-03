@@ -4124,118 +4124,114 @@ test_statement '$ x = 1;', q{
 # §40 -- a format body is picture text up to the line holding a lone `.`
 # (toke.c scan_formline), never code:
 # `format STDOUT =\nhello world\n.\nwrite;` prints hello world.
-TODO: {
-	local $TODO = 'PCL §40: a format body is tokenized as code';
+# the picture line of a format is not code
+test_document q{
+	format STDOUT =
+	hello world
+	.
+	write;
+}, q{
+	Statement
+	    Token::Word           format
+	    Token::Word               STDOUT
+	    Token::Operator           =
+	    Token::Format:            "hello world\n.\n"
+	Statement
+	    Token::Word           write
+	    Token::Structure          ;
+};
 
-	# the picture line of a format is not code
-	test_document q{
-		format STDOUT =
-		hello world
-		.
-		write;
-	}, q{
-		Statement
-		    Token::Word           format
-		    Token::Word               STDOUT
-		    Token::Operator           =
-		    Token::Format:            "hello world\n.\n"
-		Statement
-		    Token::Word           write
-		    Token::Structure          ;
-	};
+# a format, write and print are three statements
+test_document q{
+	format STDOUT =
+	@<< @>>
+	$a, $b
+	.
+	write;
+	print "after\n";
+}, q{
+	Statement
+	    Token::Word               format
+	    Token::Word                   STDOUT
+	    Token::Operator               =
+	    Token::Format:                "\@<< \@>>\n\$a, \$b\n.\n"
+	Statement
+	    Token::Word               write
+	    Token::Structure              ;
+	Statement
+	    Token::Word               print
+	    Token::Quote::Double          "after\n"
+	    Token::Structure              ;
+};
 
-	# a format, write and print are three statements
-	test_document q{
-		format STDOUT =
-		@<< @>>
-		$a, $b
-		.
-		write;
-		print "after\n";
-	}, q{
-		Statement
-		    Token::Word               format
-		    Token::Word                   STDOUT
-		    Token::Operator               =
-		    Token::Format:                "\@<< \@>>\n\$a, \$b\n.\n"
-		Statement
-		    Token::Word               write
-		    Token::Structure              ;
-		Statement
-		    Token::Word               print
-		    Token::Quote::Double          "after\n"
-		    Token::Structure              ;
-	};
+# format = (STDOUT): the body is one token
+test_document q{
+	format =
+	@<<
+	$x
+	.
+	print 1;
+}, q{
+	Statement
+	    Token::Word           format
+	    Token::Operator           =
+	    Token::Format:            "\@<<\n\$x\n.\n"
+	Statement
+	    Token::Word           print
+	    Token::Number             1
+	    Token::Structure          ;
+};
 
-	# format = (STDOUT): the body is one token
-	test_document q{
-		format =
-		@<<
-		$x
-		.
-		print 1;
-	}, q{
-		Statement
-		    Token::Word           format
-		    Token::Operator           =
-		    Token::Format:            "\@<<\n\$x\n.\n"
-		Statement
-		    Token::Word           print
-		    Token::Number             1
-		    Token::Structure          ;
-	};
+# format 'one = in a block: the block and the my are two statements
+test_document q{
+	{
+	    format 'one =
+	ab
+	.
+	}
+	my $y = 2;
+}, q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Word                  format
+	            Token::Word                      'one
+	            Token::Operator                  =
+	            Token::Format:                   "ab\n.\n"
+	        Token::Structure             }
+	Statement::Variable
+	    Token::Word                  my
+	    Token::Symbol                    $y
+	    Token::Operator                  =
+	    Token::Number                    2
+	    Token::Structure                 ;
+};
 
-	# format 'one = in a block: the block and the my are two statements
-	test_document q{
-		{
-		    format 'one =
-		ab
-		.
-		}
-		my $y = 2;
-	}, q{
-		Statement::Compound
-		    Structure::Block
-		        Token::Structure             {
-		        Statement
-		            Token::Word                  format
-		            Token::Word                      'one
-		            Token::Operator                  =
-		            Token::Format:                   "ab\n.\n"
-		        Token::Structure             }
-		Statement::Variable
-		    Token::Word                  my
-		    Token::Symbol                    $y
-		    Token::Operator                  =
-		    Token::Number                    2
-		    Token::Structure                 ;
-	};
-
-	# two formats in a row and a statement: three statements
-	test_document q{
-		format A =
-		x
-		.
-		format B =
-		y
-		.
-		1;
-	}, q{
-		Statement
-		    Token::Word           format
-		    Token::Word               A
-		    Token::Operator           =
-		    Token::Format:            "x\n.\n"
-		Statement
-		    Token::Word           format
-		    Token::Word               B
-		    Token::Operator           =
-		    Token::Format:            "y\n.\n"
-		Statement
-		    Token::Number         1
-		    Token::Structure          ;
-	};
-}
+# two formats in a row and a statement: three statements
+test_document q{
+	format A =
+	x
+	.
+	format B =
+	y
+	.
+	1;
+}, q{
+	Statement
+	    Token::Word           format
+	    Token::Word               A
+	    Token::Operator           =
+	    Token::Format:            "x\n.\n"
+	Statement
+	    Token::Word           format
+	    Token::Word               B
+	    Token::Operator           =
+	    Token::Format:            "y\n.\n"
+	Statement
+	    Token::Number         1
+	    Token::Structure          ;
+};
 
 # format is a word here (control)
 test_statement 'my %h = (format => 1);', q{
