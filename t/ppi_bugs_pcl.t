@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 364 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 366 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4355,6 +4355,57 @@ test_document q{
 	    Token::Word                   print
 	    Token::Structure              ;
 };
+
+# ... and an argument line that opens a { runs to its matching } -- the block
+# is code, where a lone . may close a NESTED format (perlform; perl's
+# t/op/write.t 'nested formats').
+TODO: {
+	local $TODO =
+	  'PCL §40: a lone . inside the braces of an argument line ends the format';
+
+# a nested format inside an argument block: the format and write are two statements
+	test_document q{
+		format NEST =
+		@<<<
+		{
+		    format BIRDS =
+		@<<<<<
+		$b;
+		.
+		    "nest"
+		}
+		.
+		write NEST;
+	}, q{
+		Statement
+		    Token::Word           format
+		    Token::Word               NEST
+		    Token::Operator           =
+		    Token::Format:            "\@<<<\n{\n    format BIRDS =\n\@<<<<<\n\$b;\n.\n    \"nest\"\n}\n.\n"
+		Statement
+		    Token::Word           write
+		    Token::Word               NEST
+		    Token::Structure          ;
+	};
+}
+
+# a { opening a PICTURE line is text (control)
+test_document q[
+	format P =
+	{ literal
+	.
+	print 1;
+], q[
+	Statement
+	    Token::Word           format
+	    Token::Word               P
+	    Token::Operator           =
+	    Token::Format:            "{ literal\n.\n"
+	Statement
+	    Token::Word           print
+	    Token::Number             1
+	    Token::Structure          ;
+];
 
 # §41 -- an empty package segment is part of the name (toke.c scan_word6,
 # called scan_word from perl 5.42 on):
