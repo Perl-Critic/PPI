@@ -4405,57 +4405,52 @@ test_document q[
 # ... and a named sub declared right after a format takes its prototype and
 # its attributes as anywhere else (perl's t/op/write.t: `sub has_format ($)`
 # after three formats).
-TODO: {
-	local $TODO = 'PCL §40: a sub declared after a format body loses its'
-	  . ' prototype and attributes';
+# after a format: sub hf ($) { 1 } -- Prototype=($)
+test_document q{
+	format A =
+	x
+	.
+	sub hf ($) { 1 }
+}, q{
+	Statement
+	    Token::Word                format
+	    Token::Word                    A
+	    Token::Operator                =
+	    Token::Format:                 "x\n.\n"
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    hf
+	    Token::Prototype               ($)
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
 
-	# after a format: sub hf ($) { 1 } -- Prototype=($)
-	test_document q{
-		format A =
-		x
-		.
-		sub hf ($) { 1 }
-	}, q{
-		Statement
-		    Token::Word                format
-		    Token::Word                    A
-		    Token::Operator                =
-		    Token::Format:                 "x\n.\n"
-		Statement::Sub
-		    Token::Word                sub
-		    Token::Word                    hf
-		    Token::Prototype               ($)
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Number              1
-		        Token::Structure           }
-	};
-
-	# after a format: sub hf :lvalue { $v } -- Attribute=lvalue
-	test_document q{
-		format A =
-		x
-		.
-		sub hf :lvalue { $v }
-	}, q{
-		Statement
-		    Token::Word                format
-		    Token::Word                    A
-		    Token::Operator                =
-		    Token::Format:                 "x\n.\n"
-		Statement::Sub
-		    Token::Word                sub
-		    Token::Word                    hf
-		    Token::Operator                :
-		    Token::Attribute               lvalue
-		    Structure::Block
-		        Token::Structure           {
-		        Statement
-		            Token::Symbol              $v
-		        Token::Structure           }
-	};
-}
+# after a format: sub hf :lvalue { $v } -- Attribute=lvalue
+test_document q{
+	format A =
+	x
+	.
+	sub hf :lvalue { $v }
+}, q{
+	Statement
+	    Token::Word                format
+	    Token::Word                    A
+	    Token::Operator                =
+	    Token::Format:                 "x\n.\n"
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    hf
+	    Token::Operator                :
+	    Token::Attribute               lvalue
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $v
+	        Token::Structure           }
+};
 
 # §41 -- an empty package segment is part of the name (toke.c scan_word6,
 # called scan_word from perl 5.42 on):
