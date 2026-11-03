@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 353 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 361 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4143,7 +4143,153 @@ TODO: {
 		    Token::Word           write
 		    Token::Structure          ;
 	};
+
+	# a format, write and print are three statements
+	test_document q{
+		format STDOUT =
+		@<< @>>
+		$a, $b
+		.
+		write;
+		print "after\n";
+	}, q{
+		Statement
+		    Token::Word               format
+		    Token::Word                   STDOUT
+		    Token::Operator               =
+		    Token::Format:                "\@<< \@>>\n\$a, \$b\n.\n"
+		Statement
+		    Token::Word               write
+		    Token::Structure              ;
+		Statement
+		    Token::Word               print
+		    Token::Quote::Double          "after\n"
+		    Token::Structure              ;
+	};
+
+	# format = (STDOUT): the body is one token
+	test_document q{
+		format =
+		@<<
+		$x
+		.
+		print 1;
+	}, q{
+		Statement
+		    Token::Word           format
+		    Token::Operator           =
+		    Token::Format:            "\@<<\n\$x\n.\n"
+		Statement
+		    Token::Word           print
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+
+	# format 'one = in a block: the block and the my are two statements
+	test_document q{
+		{
+		    format 'one =
+		ab
+		.
+		}
+		my $y = 2;
+	}, q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure             {
+		        Statement
+		            Token::Word                  format
+		            Token::Word                      'one
+		            Token::Operator                  =
+		            Token::Format:                   "ab\n.\n"
+		        Token::Structure             }
+		Statement::Variable
+		    Token::Word                  my
+		    Token::Symbol                    $y
+		    Token::Operator                  =
+		    Token::Number                    2
+		    Token::Structure                 ;
+	};
+
+	# two formats in a row and a statement: three statements
+	test_document q{
+		format A =
+		x
+		.
+		format B =
+		y
+		.
+		1;
+	}, q{
+		Statement
+		    Token::Word           format
+		    Token::Word               A
+		    Token::Operator           =
+		    Token::Format:            "x\n.\n"
+		Statement
+		    Token::Word           format
+		    Token::Word               B
+		    Token::Operator           =
+		    Token::Format:            "y\n.\n"
+		Statement
+		    Token::Number         1
+		    Token::Structure          ;
+	};
 }
+
+# format is a word here (control)
+test_statement 'my %h = (format => 1);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    format
+	            Token::Operator                =>
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
+
+# format is a word here (control)
+test_statement '$h{format} = 2;', q{
+	Token::Symbol              $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                format
+	    Token::Structure           }
+	Token::Operator                =
+	Token::Number                  2
+	Token::Structure               ;
+};
+
+# format is a word here (control)
+test_statement '$o->format(1);', q{
+	Token::Symbol              $o
+	Token::Operator                ->
+	Token::Word                    format
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Number              1
+	    Token::Structure           )
+	Token::Structure               ;
+};
+
+# format is a word here (control)
+test_statement 'sub format { 1 }', q{
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    format
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
 
 # §41 -- an empty package segment is part of the name (toke.c scan_word6,
 # called scan_word from perl 5.42 on):
