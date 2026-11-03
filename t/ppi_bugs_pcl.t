@@ -5709,164 +5709,159 @@ test_statement 'my $r = $c ? sub { 1 } : 2;', q{
 # sigil (toke.c scan_ident), and a [ or { after it makes the block that
 # element, keyword or not:
 # `our %m = (q => 'r'); print ${m{q}}` prints r; `our @y = (5, 6); print ${y[1]}` prints 6.
-TODO: {
-	local $TODO =
-	  'PCL §61: a quote-like word naming a braced element is lexed as a quote';
+# the name is a Word
+test_statement '${m{q}}', q{
+	Token::Cast                   $
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   m
+	        Structure::Block
+	            Token::Structure              {
+	            Statement
+	                Token::Word                   q
+	            Token::Structure              }
+	    Token::Structure              }
+};
 
-	# the name is a Word
-	test_statement '${m{q}}', q{
-		Token::Cast                   $
-		Structure::Block
-		    Token::Structure              {
-		    Statement
-		        Token::Word                   m
-		        Structure::Block
-		            Token::Structure              {
-		            Statement
-		                Token::Word                   q
-		            Token::Structure              }
-		    Token::Structure              }
-	};
+# the name is a Word
+test_statement '${ m{q} }', q{
+	Token::Cast                   $
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   m
+	        Structure::Block
+	            Token::Structure              {
+	            Statement
+	                Token::Word                   q
+	            Token::Structure              }
+	    Token::Structure              }
+};
 
-	# the name is a Word
-	test_statement '${ m{q} }', q{
-		Token::Cast                   $
-		Structure::Block
-		    Token::Structure              {
-		    Statement
-		        Token::Word                   m
-		        Structure::Block
-		            Token::Structure              {
-		            Statement
-		                Token::Word                   q
-		            Token::Structure              }
-		    Token::Structure              }
-	};
+# the name is a Word
+test_statement '${s{x}}', q{
+	Token::Cast                   $
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   s
+	        Structure::Block
+	            Token::Structure              {
+	            Statement
+	                Token::Word                   x
+	            Token::Structure              }
+	    Token::Structure              }
+};
 
-	# the name is a Word
-	test_statement '${s{x}}', q{
-		Token::Cast                   $
-		Structure::Block
-		    Token::Structure              {
-		    Statement
-		        Token::Word                   s
-		        Structure::Block
-		            Token::Structure              {
-		            Statement
-		                Token::Word                   x
-		            Token::Structure              }
-		    Token::Structure              }
-	};
+# the name is a Word
+test_statement '${y[1]}', q{
+	Token::Cast                     $
+	Structure::Block
+	    Token::Structure                {
+	    Statement
+	        Token::Word                     y
+	        Structure::Constructor
+	            Token::Structure                [
+	            Statement
+	                Token::Number                   1
+	            Token::Structure                ]
+	    Token::Structure                }
+};
 
-	# the name is a Word
-	test_statement '${y[1]}', q{
-		Token::Cast                     $
-		Structure::Block
-		    Token::Structure                {
-		    Statement
-		        Token::Word                     y
-		        Structure::Constructor
-		            Token::Structure                [
-		            Statement
-		                Token::Number                   1
-		            Token::Structure                ]
-		    Token::Structure                }
-	};
+# the name is a Word
+test_statement '@{q[1, 2]}', q{
+	Token::Cast                      @
+	Structure::Block
+	    Token::Structure                 {
+	    Statement
+	        Token::Word                      q
+	        Structure::Constructor
+	            Token::Structure                 [
+	            Statement
+	                Token::Number                    1
+	                Token::Operator                  ,
+	                Token::Number                    2
+	            Token::Structure                 ]
+	    Token::Structure                 }
+};
 
-	# the name is a Word
-	test_statement '@{q[1, 2]}', q{
-		Token::Cast                      @
-		Structure::Block
-		    Token::Structure                 {
-		    Statement
-		        Token::Word                      q
-		        Structure::Constructor
-		            Token::Structure                 [
-		            Statement
-		                Token::Number                    1
-		                Token::Operator                  ,
-		                Token::Number                    2
-		            Token::Structure                 ]
-		    Token::Structure                 }
-	};
+# the name is a Word
+test_statement '${tr{k}}', q{
+	Token::Cast                   $
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   tr
+	        Structure::Block
+	            Token::Structure              {
+	            Statement
+	                Token::Word                   k
+	            Token::Structure              }
+	    Token::Structure              }
+};
 
-	# the name is a Word
-	test_statement '${tr{k}}', q{
-		Token::Cast                   $
-		Structure::Block
-		    Token::Structure              {
-		    Statement
-		        Token::Word                   tr
-		        Structure::Block
-		            Token::Structure              {
-		            Statement
-		                Token::Word                   k
-		            Token::Structure              }
-		    Token::Structure              }
-	};
+# the name is a Word
+test_statement '${qw[1]}', q{
+	Token::Cast                     $
+	Structure::Block
+	    Token::Structure                {
+	    Statement
+	        Token::Word                     qw
+	        Structure::Constructor
+	            Token::Structure                [
+	            Statement
+	                Token::Number                   1
+	            Token::Structure                ]
+	    Token::Structure                }
+};
 
-	# the name is a Word
-	test_statement '${qw[1]}', q{
-		Token::Cast                     $
-		Structure::Block
-		    Token::Structure                {
-		    Statement
-		        Token::Word                     qw
-		        Structure::Constructor
-		            Token::Structure                [
-		            Statement
-		                Token::Number                   1
-		            Token::Structure                ]
-		    Token::Structure                }
-	};
+# the name is a Word
+test_statement '%{qq{a}}', q{
+	Token::Cast                   %
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Word                   qq
+	        Structure::Block
+	            Token::Structure              {
+	            Statement
+	                Token::Word                   a
+	            Token::Structure              }
+	    Token::Structure              }
+};
 
-	# the name is a Word
-	test_statement '%{qq{a}}', q{
-		Token::Cast                   %
-		Structure::Block
-		    Token::Structure              {
-		    Statement
-		        Token::Word                   qq
-		        Structure::Block
-		            Token::Structure              {
-		            Statement
-		                Token::Word                   a
-		            Token::Structure              }
-		    Token::Structure              }
-	};
-
-	# the statement is not swallowed by an s{}{}
-	test_statement 'my $v = ${s{x}} . ${y[0]};', q{
-		Statement::Variable
-		    Token::Word                         my
-		    Token::Symbol                           $v
-		    Token::Operator                         =
-		    Token::Cast                             $
-		    Structure::Block
-		        Token::Structure                    {
-		        Statement
-		            Token::Word                         s
-		            Structure::Block
-		                Token::Structure                    {
-		                Statement
-		                    Token::Word                         x
-		                Token::Structure                    }
-		        Token::Structure                    }
-		    Token::Operator                         .
-		    Token::Cast                             $
-		    Structure::Block
-		        Token::Structure                    {
-		        Statement
-		            Token::Word                         y
-		            Structure::Constructor
-		                Token::Structure                    [
-		                Statement
-		                    Token::Number                       0
-		                Token::Structure                    ]
-		        Token::Structure                    }
-		    Token::Structure                        ;
-	};
-}
+# the statement is not swallowed by an s{}{}
+test_statement 'my $v = ${s{x}} . ${y[0]};', q{
+	Statement::Variable
+	    Token::Word                         my
+	    Token::Symbol                           $v
+	    Token::Operator                         =
+	    Token::Cast                             $
+	    Structure::Block
+	        Token::Structure                    {
+	        Statement
+	            Token::Word                         s
+	            Structure::Block
+	                Token::Structure                    {
+	                Statement
+	                    Token::Word                         x
+	                Token::Structure                    }
+	        Token::Structure                    }
+	    Token::Operator                         .
+	    Token::Cast                             $
+	    Structure::Block
+	        Token::Structure                    {
+	        Statement
+	            Token::Word                         y
+	            Structure::Constructor
+	                Token::Structure                    [
+	                Statement
+	                    Token::Number                       0
+	                Token::Structure                    ]
+	        Token::Structure                    }
+	    Token::Structure                        ;
+};
 
 # unchanged (control)
 test_statement '${\ m{q}}', q{
