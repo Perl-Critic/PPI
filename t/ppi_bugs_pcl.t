@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 333 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 340 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -5591,4 +5591,120 @@ test_statement 'my @c = do { { $_, 1 } };', q{
 	                Token::Structure                     }
 	        Token::Structure                     }
 	    Token::Structure                         ;
+};
+
+# §60 -- the attributes of a LEXICAL sub: after `my sub NAME` (and `our` /
+# `state`) a `:` starts the attribute list as after `sub NAME` (toke.c
+# yyl_sub, the same path for both):
+# `my $x = 43; my sub y :prototype() {$x} print y, "\n"` prints 43.
+TODO: {
+	local $TODO =
+	  'PCL §60: the attribute after my sub NAME is an Operator and a Word';
+
+	# the attribute is an Attribute
+	test_statement 'my sub y :prototype() {$x}', q{
+		Statement::Sub
+		    Token::Word                my
+		    Token::Word                    sub
+		    Token::Word                    y
+		    Token::Operator                :
+		    Token::Attribute               prototype()
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Symbol              $x
+		        Token::Structure           }
+	};
+
+	# the attribute is an Attribute
+	test_statement 'state sub z :prototype($) { 1 }', q{
+		Statement::Sub
+		    Token::Word                state
+		    Token::Word                    sub
+		    Token::Word                    z
+		    Token::Operator                :
+		    Token::Attribute               prototype($)
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+	};
+
+	# the attribute is an Attribute
+	test_statement 'our sub w :lvalue { $v }', q{
+		Statement::Sub
+		    Token::Word                our
+		    Token::Word                    sub
+		    Token::Word                    w
+		    Token::Operator                :
+		    Token::Attribute               lvalue
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Symbol              $v
+		        Token::Structure           }
+	};
+
+	# the attribute is an Attribute
+	test_statement 'my sub u :prototype($) :lvalue { $v }', q{
+		Statement::Sub
+		    Token::Word                my
+		    Token::Word                    sub
+		    Token::Word                    u
+		    Token::Operator                :
+		    Token::Attribute               prototype($)
+		    Token::Operator                :
+		    Token::Attribute               lvalue
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Symbol              $v
+		        Token::Structure           }
+	};
+}
+
+# the attribute is an Attribute (control)
+test_statement 'sub n :prototype($) { 1 }', q{
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    n
+	    Token::Operator                :
+	    Token::Attribute               prototype($)
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
+
+# the attribute is an Attribute (control)
+test_statement 'my $x : shared = 1;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           :
+	    Token::Attribute          shared
+	    Token::Operator           =
+	    Token::Number             1
+	    Token::Structure          ;
+};
+
+# a ternary : after sub { } is an Operator (control)
+test_statement 'my $r = $c ? sub { 1 } : 2;', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $r
+	    Token::Operator                =
+	    Token::Symbol                  $c
+	    Token::Operator                ?
+	    Token::Word                    sub
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Operator                :
+	    Token::Number                  2
+	    Token::Structure               ;
 };
