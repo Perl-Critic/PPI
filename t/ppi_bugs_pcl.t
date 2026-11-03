@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 361 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 364 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -4286,6 +4286,80 @@ test_statement 'sub format { 1 }', q{
 	            Token::Number              1
 	        Token::Structure           }
 };
+
+# ... and after the format's . a statement starts, as after a ; (perl's
+# t/comp/form_scope.t: `*STDOUT = *STDOUT7{FORMAT};` right after a format).
+TODO: {
+	local $TODO =
+	  'PCL §40: after a format body the next token is read as following a term';
+
+	# after a format: *STDOUT = *A{FORMAT}; -- a statement starts
+	test_document q{
+		format A =
+		x
+		.
+		*STDOUT = *A{FORMAT};
+	}, q{
+		Statement
+		    Token::Word                    format
+		    Token::Word                        A
+		    Token::Operator                    =
+		    Token::Format:                     "x\n.\n"
+		Statement
+		    Token::Symbol                  *STDOUT
+		    Token::Operator                    =
+		    Token::Symbol                      *A
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    FORMAT
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# after a format: *{"x"} = 1; -- a statement starts
+	test_document q{
+		format A =
+		x
+		.
+		*{"x"} = 1;
+	}, q{
+		Statement
+		    Token::Word                       format
+		    Token::Word                           A
+		    Token::Operator                       =
+		    Token::Format:                        "x\n.\n"
+		Statement
+		    Token::Cast                       *
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "x"
+		        Token::Structure                  }
+		    Token::Operator                       =
+		    Token::Number                         1
+		    Token::Structure                      ;
+	};
+
+	# after a format: /x/ and print; -- a statement starts
+	test_document q{
+		format A =
+		x
+		.
+		/x/ and print;
+	}, q{
+		Statement
+		    Token::Word               format
+		    Token::Word                   A
+		    Token::Operator               =
+		    Token::Format:                "x\n.\n"
+		Statement
+		    Token::Regexp::Match      /x/
+		    Token::Operator               and
+		    Token::Word                   print
+		    Token::Structure              ;
+	};
+}
 
 # §41 -- an empty package segment is part of the name (toke.c scan_word6,
 # called scan_word from perl 5.42 on):
