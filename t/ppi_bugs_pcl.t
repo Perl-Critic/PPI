@@ -4543,284 +4543,280 @@ sub feature_mods {
 # §48 -- a LIST SLICE: after the ) of a list or a qw() the lexer expects an
 # operator (toke.c yyl_rightparen TERM), so the [ subscripts the list:
 # `print +(10, 20)[1]` prints 20.
-TODO: {
-	local $TODO = 'PCL §48: the [ of a list slice is a Constructor';
+# the [ of the list slice is a Subscript
+test_statement 'my @x = (1, 2, 3)[1];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @x
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  1
+	            Token::Operator                ,
+	            Token::Number                  2
+	            Token::Operator                ,
+	            Token::Number                  3
+	        Token::Structure               )
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  1
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my @x = (1, 2, 3)[1];', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @x
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Number                  1
-		            Token::Operator                ,
-		            Token::Number                  2
-		            Token::Operator                ,
-		            Token::Number                  3
-		        Token::Structure               )
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  1
-		        Token::Structure               ]
-		    Token::Structure                   ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'print qw(a b c)[1];', q{
+	Token::Word                print
+	Token::QuoteLike::Words        qw(a b c)
+	Structure::Subscript
+	    Token::Structure           [
+	    Statement::Expression
+	        Token::Number              1
+	    Token::Structure           ]
+	Token::Structure               ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'print qw(a b c)[1];', q{
-		Token::Word                print
-		Token::QuoteLike::Words        qw(a b c)
-		Structure::Subscript
-		    Token::Structure           [
-		    Statement::Expression
-		        Token::Number              1
-		    Token::Structure           ]
-		Token::Structure               ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my ($p) = (sort { $b <=> $a } @a)[0];', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Structure::List
+	        Token::Structure                     (
+	        Statement::Expression
+	            Token::Symbol                        $p
+	        Token::Structure                     )
+	    Token::Operator                          =
+	    Structure::List
+	        Token::Structure                     (
+	        Statement::Expression
+	            Token::Word                          sort
+	            Structure::Block
+	                Token::Structure                     {
+	                Statement
+	                    Token::Symbol                        $b
+	                    Token::Operator                          <=>
+	                    Token::Symbol                            $a
+	                Token::Structure                     }
+	            Token::Symbol                        @a
+	        Token::Structure                     )
+	    Structure::Subscript
+	        Token::Structure                     [
+	        Statement::Expression
+	            Token::Number                        0
+	        Token::Structure                     ]
+	    Token::Structure                         ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my ($p) = (sort { $b <=> $a } @a)[0];', q{
-		Statement::Variable
-		    Token::Word                          my
-		    Structure::List
-		        Token::Structure                     (
-		        Statement::Expression
-		            Token::Symbol                        $p
-		        Token::Structure                     )
-		    Token::Operator                          =
-		    Structure::List
-		        Token::Structure                     (
-		        Statement::Expression
-		            Token::Word                          sort
-		            Structure::Block
-		                Token::Structure                     {
-		                Statement
-		                    Token::Symbol                        $b
-		                    Token::Operator                          <=>
-		                    Token::Symbol                            $a
-		                Token::Structure                     }
-		            Token::Symbol                        @a
-		        Token::Structure                     )
-		    Structure::Subscript
-		        Token::Structure                     [
-		        Statement::Expression
-		            Token::Number                        0
-		        Token::Structure                     ]
-		    Token::Structure                         ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'print +(10, 20)[1];', q{
+	Token::Word                print
+	Token::Operator                +
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Number              10
+	        Token::Operator            ,
+	        Token::Number              20
+	    Token::Structure           )
+	Structure::Subscript
+	    Token::Structure           [
+	    Statement::Expression
+	        Token::Number              1
+	    Token::Structure           ]
+	Token::Structure               ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'print +(10, 20)[1];', q{
-		Token::Word                print
-		Token::Operator                +
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Number              10
-		        Token::Operator            ,
-		        Token::Number              20
-		    Token::Structure           )
-		Structure::Subscript
-		    Token::Structure           [
-		    Statement::Expression
-		        Token::Number              1
-		    Token::Structure           ]
-		Token::Structure               ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my $s = (stat $f)[7];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $s
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    stat
+	            Token::Symbol                  $f
+	        Token::Structure               )
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  7
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my $s = (stat $f)[7];', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $s
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    stat
-		            Token::Symbol                  $f
-		        Token::Structure               )
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  7
-		        Token::Structure               ]
-		    Token::Structure                   ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my $l = (@a)[-1];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  @a
+	        Token::Structure               )
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  -1
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my $l = (@a)[-1];', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  @a
-		        Token::Structure               )
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  -1
-		        Token::Structure               ]
-		    Token::Structure                   ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my @w = qw(a b c)[1, 2];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @w
+	    Token::Operator                    =
+	    Token::QuoteLike::Words            qw(a b c)
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  1
+	            Token::Operator                ,
+	            Token::Number                  2
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my @w = qw(a b c)[1, 2];', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @w
-		    Token::Operator                    =
-		    Token::QuoteLike::Words            qw(a b c)
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  1
-		            Token::Operator                ,
-		            Token::Number                  2
-		        Token::Structure               ]
-		    Token::Structure                   ;
-	};
+# the [ of the list slice is a Subscript
+test_statement '$h{ (1, 2)[0] } = 1;', q{
+	Token::Symbol                      $h
+	Structure::Subscript
+	    Token::Structure                   {
+	    Statement
+	        Structure::List
+	            Token::Structure                   (
+	            Statement::Expression
+	                Token::Number                      1
+	                Token::Operator                    ,
+	                Token::Number                      2
+	            Token::Structure                   )
+	        Structure::Subscript
+	            Token::Structure                   [
+	            Statement::Expression
+	                Token::Number                      0
+	            Token::Structure                   ]
+	    Token::Structure                   }
+	Token::Operator                        =
+	Token::Number                          1
+	Token::Structure                       ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement '$h{ (1, 2)[0] } = 1;', q{
-		Token::Symbol                      $h
-		Structure::Subscript
-		    Token::Structure                   {
-		    Statement
-		        Structure::List
-		            Token::Structure                   (
-		            Statement::Expression
-		                Token::Number                      1
-		                Token::Operator                    ,
-		                Token::Number                      2
-		            Token::Structure                   )
-		        Structure::Subscript
-		            Token::Structure                   [
-		            Statement::Expression
-		                Token::Number                      0
-		            Token::Structure                   ]
-		    Token::Structure                   }
-		Token::Operator                        =
-		Token::Number                          1
-		Token::Structure                       ;
-	};
+# the [ of the list slice is a Subscript
+test_statement '(1, 2)[0] or die;', q{
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Number              1
+	        Token::Operator            ,
+	        Token::Number              2
+	    Token::Structure           )
+	Structure::Subscript
+	    Token::Structure           [
+	    Statement::Expression
+	        Token::Number              0
+	    Token::Structure           ]
+	Token::Operator                or
+	Token::Word                    die
+	Token::Structure               ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement '(1, 2)[0] or die;', q{
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Number              1
-		        Token::Operator            ,
-		        Token::Number              2
-		    Token::Structure           )
-		Structure::Subscript
-		    Token::Structure           [
-		    Statement::Expression
-		        Token::Number              0
-		    Token::Structure           ]
-		Token::Operator                or
-		Token::Word                    die
-		Token::Structure               ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'print "x" if (0, 1)[1];', q{
+	Token::Word                print
+	Token::Quote::Double           "x"
+	Token::Word                    if
+	Structure::Condition
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Number              0
+	        Token::Operator            ,
+	        Token::Number              1
+	    Token::Structure           )
+	Structure::Subscript
+	    Token::Structure           [
+	    Statement::Expression
+	        Token::Number              1
+	    Token::Structure           ]
+	Token::Structure               ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'print "x" if (0, 1)[1];', q{
-		Token::Word                print
-		Token::Quote::Double           "x"
-		Token::Word                    if
-		Structure::Condition
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Number              0
-		        Token::Operator            ,
-		        Token::Number              1
-		    Token::Structure           )
-		Structure::Subscript
-		    Token::Structure           [
-		    Statement::Expression
-		        Token::Number              1
-		    Token::Structure           ]
-		Token::Structure               ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my $e = $code->()[1];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $e
+	    Token::Operator                    =
+	    Token::Symbol                      $code
+	    Token::Operator                    ->
+	    Structure::List
+	        Token::Structure               (
+	        Token::Structure               )
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  1
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my $e = $code->()[1];', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $e
-		    Token::Operator                    =
-		    Token::Symbol                      $code
-		    Token::Operator                    ->
-		    Structure::List
-		        Token::Structure               (
-		        Token::Structure               )
-		    Structure::Subscript
-		        Token::Structure               [
-		        Statement::Expression
-		            Token::Number                  1
-		        Token::Structure               ]
-		    Token::Structure                   ;
-	};
+# the [ of the list slice is a Subscript
+test_statement 'my $r = [ (1, 2)[0] ];', q{
+	Statement::Variable
+	    Token::Word                            my
+	    Token::Symbol                              $r
+	    Token::Operator                            =
+	    Structure::Constructor
+	        Token::Structure                       [
+	        Statement
+	            Structure::List
+	                Token::Structure                       (
+	                Statement::Expression
+	                    Token::Number                          1
+	                    Token::Operator                        ,
+	                    Token::Number                          2
+	                Token::Structure                       )
+	            Structure::Subscript
+	                Token::Structure                       [
+	                Statement::Expression
+	                    Token::Number                          0
+	                Token::Structure                       ]
+	        Token::Structure                       ]
+	    Token::Structure                           ;
+};
 
-	# the [ of the list slice is a Subscript
-	test_statement 'my $r = [ (1, 2)[0] ];', q{
-		Statement::Variable
-		    Token::Word                            my
-		    Token::Symbol                              $r
-		    Token::Operator                            =
-		    Structure::Constructor
-		        Token::Structure                       [
-		        Statement
-		            Structure::List
-		                Token::Structure                       (
-		                Statement::Expression
-		                    Token::Number                          1
-		                    Token::Operator                        ,
-		                    Token::Number                          2
-		                Token::Structure                       )
-		            Structure::Subscript
-		                Token::Structure                       [
-		                Statement::Expression
-		                    Token::Number                          0
-		                Token::Structure                       ]
-		        Token::Structure                       ]
-		    Token::Structure                           ;
-	};
-
-	# the { after the slice subscripts it
-	test_statement 'my $v = (f())[0]{k};', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $v
-		    Token::Operator                       =
-		    Structure::List
-		        Token::Structure                  (
-		        Statement::Expression
-		            Token::Word                       f
-		            Structure::List
-		                Token::Structure                  (
-		                Token::Structure                  )
-		        Token::Structure                  )
-		    Structure::Subscript
-		        Token::Structure                  [
-		        Statement::Expression
-		            Token::Number                     0
-		        Token::Structure                  ]
-		    Structure::Subscript
-		        Token::Structure                  {
-		        Statement::Expression
-		            Token::Word                       k
-		        Token::Structure                  }
-		    Token::Structure                      ;
-	};
-}
+# the { after the slice subscripts it
+test_statement 'my $v = (f())[0]{k};', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $v
+	    Token::Operator                       =
+	    Structure::List
+	        Token::Structure                  (
+	        Statement::Expression
+	            Token::Word                       f
+	            Structure::List
+	                Token::Structure                  (
+	                Token::Structure                  )
+	        Token::Structure                  )
+	    Structure::Subscript
+	        Token::Structure                  [
+	        Statement::Expression
+	            Token::Number                     0
+	        Token::Structure                  ]
+	    Structure::Subscript
+	        Token::Structure                  {
+	        Statement::Expression
+	            Token::Word                       k
+	        Token::Structure                  }
+	    Token::Structure                      ;
+};
 
 # an anonymous array (control)
 test_statement 'my $r = [1];', q{
