@@ -6637,107 +6637,102 @@ test_statement 'my $v = do { 5 } -1;', q{
 # => right after a word before it looks the word up as a keyword (toke.c
 # yyl_keylookup), so `our %K = ( __DATA__ => 2 )` is a hash with the key
 # __DATA__, and the rest of the file is still code.
-TODO: {
-	local $TODO =
-	  'PCL §64: __DATA__ / __END__ before => starts the data section';
-
 # __DATA__ => and __END__ => at the start of a line in a list: the words before => are Words, not Separators
-	test_document q{
-		our %K = (
-		  __DATA__ => 2,
-		  __END__  => 3,
-		);
-		print 1;
-	}, q{
-		Statement::Variable
-		    Token::Word                    our
-		    Token::Symbol                      %K
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    __DATA__
-		            Token::Operator                =>
-		            Token::Number                  2
-		            Token::Operator                ,
-		            Token::Word                    __END__
-		            Token::Operator                =>
-		            Token::Number                  3
-		            Token::Operator                ,
-		        Token::Structure               )
-		    Token::Structure                   ;
-		Statement
-		    Token::Word                    print
-		    Token::Number                      1
-		    Token::Structure                   ;
-	};
+test_document q{
+	our %K = (
+	  __DATA__ => 2,
+	  __END__  => 3,
+	);
+	print 1;
+}, q{
+	Statement::Variable
+	    Token::Word                    our
+	    Token::Symbol                      %K
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    __DATA__
+	            Token::Operator                =>
+	            Token::Number                  2
+	            Token::Operator                ,
+	            Token::Word                    __END__
+	            Token::Operator                =>
+	            Token::Number                  3
+	            Token::Operator                ,
+	        Token::Structure               )
+	    Token::Structure                   ;
+	Statement
+	    Token::Word                    print
+	    Token::Number                      1
+	    Token::Structure                   ;
+};
 
-	# (__END__ => 3): the word before => is a Word, not a Separator
-	test_document 'my @l = (__END__ => 3); print 1;', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    __END__
-		            Token::Operator                =>
-		            Token::Number                  3
-		        Token::Structure               )
-		    Token::Structure                   ;
-		Statement
-		    Token::Word                    print
-		    Token::Number                      1
-		    Token::Structure                   ;
-	};
+# (__END__ => 3): the word before => is a Word, not a Separator
+test_document 'my @l = (__END__ => 3); print 1;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    __END__
+	            Token::Operator                =>
+	            Token::Number                  3
+	        Token::Structure               )
+	    Token::Structure                   ;
+	Statement
+	    Token::Word                    print
+	    Token::Number                      1
+	    Token::Structure                   ;
+};
 
-	# __DATA__=> without a space: the word before => is a Word, not a Separator
-	test_document q{
-		my %h = (x => 1,
-		__DATA__=>5);
-	}, q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      %h
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    x
-		            Token::Operator                =>
-		            Token::Number                  1
-		            Token::Operator                ,
-		            Token::Word                    __DATA__
-		            Token::Operator                =>
-		            Token::Number                  5
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# __DATA__=> without a space: the word before => is a Word, not a Separator
+test_document q{
+	my %h = (x => 1,
+	__DATA__=>5);
+}, q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    x
+	            Token::Operator                =>
+	            Token::Number                  1
+	            Token::Operator                ,
+	            Token::Word                    __DATA__
+	            Token::Operator                =>
+	            Token::Number                  5
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# __END__ and a tab before =>: the word before => is a Word, not a Separator
-	test_document q{
-		my %h = (x => 1,
-		__END__	=> 6);
-	}, q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      %h
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    x
-		            Token::Operator                =>
-		            Token::Number                  1
-		            Token::Operator                ,
-		            Token::Word                    __END__
-		            Token::Operator                =>
-		            Token::Number                  6
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+# __END__ and a tab before =>: the word before => is a Word, not a Separator
+test_document q{
+	my %h = (x => 1,
+	__END__	=> 6);
+}, q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    x
+	            Token::Operator                =>
+	            Token::Number                  1
+	            Token::Operator                ,
+	            Token::Word                    __END__
+	            Token::Operator                =>
+	            Token::Number                  6
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # the data section starts (control): Separator=__DATA__
 test_document q{
