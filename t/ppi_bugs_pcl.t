@@ -6211,75 +6211,70 @@ test_statement '$h{s} = 1;', q{
 # letter before a non-word character is a filetest):
 # `print -Foo::bar` prints -Foo::bar, or -3 when sub Foo::bar returns 3;
 # `-CORE::log(...)` negates the builtin.
-TODO: {
-	local $TODO =
-	  'PCL §62: a negated qualified bareword is split at its first ::';
+# the negated qualified name is one Word
+test_statement 'print -Foo::bar, "\n";', q{
+	Token::Word           print
+	Token::Word               -Foo::bar
+	Token::Operator           ,
+	Token::Quote::Double      "\n"
+	Token::Structure          ;
+};
 
-	# the negated qualified name is one Word
-	test_statement 'print -Foo::bar, "\n";', q{
-		Token::Word           print
-		Token::Word               -Foo::bar
-		Token::Operator           ,
-		Token::Quote::Double      "\n"
-		Token::Structure          ;
-	};
+# the negated qualified name is one Word
+test_statement 'my $v = -CORE::log(1);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $v
+	    Token::Operator                    =
+	    Token::Word                        -CORE::log
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# the negated qualified name is one Word
-	test_statement 'my $v = -CORE::log(1);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $v
-		    Token::Operator                    =
-		    Token::Word                        -CORE::log
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Number                  1
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# the negated qualified name is one Word
+test_statement 'print -foo::bar::baz;', q{
+	Token::Word       print
+	Token::Word           -foo::bar::baz
+	Token::Structure      ;
+};
 
-	# the negated qualified name is one Word
-	test_statement 'print -foo::bar::baz;', q{
-		Token::Word       print
-		Token::Word           -foo::bar::baz
-		Token::Structure      ;
-	};
+# the negated qualified name is one Word
+test_statement 'my %h = (-Foo::bar => 1);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    -Foo::bar
+	            Token::Operator                =>
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# the negated qualified name is one Word
-	test_statement 'my %h = (-Foo::bar => 1);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      %h
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    -Foo::bar
-		            Token::Operator                =>
-		            Token::Number                  1
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# the negated qualified name is one Word
+test_statement 'print -Foo::;', q{
+	Token::Word       print
+	Token::Word           -Foo::
+	Token::Structure      ;
+};
 
-	# the negated qualified name is one Word
-	test_statement 'print -Foo::;', q{
-		Token::Word       print
-		Token::Word           -Foo::
-		Token::Structure      ;
-	};
-
-	# the negated qualified name is one Word
-	test_statement 'f(-a::b);', q{
-		Token::Word                f
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Word                -a::b
-		    Token::Structure           )
-		Token::Structure               ;
-	};
-}
+# the negated qualified name is one Word
+test_statement 'f(-a::b);', q{
+	Token::Word                f
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Word                -a::b
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
 # unchanged (control)
 test_statement 'print -e::foo;', q{
