@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 378 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 396 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -6305,4 +6305,339 @@ test_statement '$x-Foo::bar;', q{
 	Token::Operator       -
 	Token::Word           Foo::bar
 	Token::Structure      ;
+};
+
+# §63 -- x and x<digits> right after the } of a block that ends a
+# statement or takes a list: perl reads x3 as the repetition operator
+# only where it expects an operator (toke.c: case 'x' tests
+# PL_expect == XOPERATOR); after a sub definition, a bare block, BEGIN,
+# a compound statement's block or a map / grep / sort block it expects a
+# statement or a term, so the word is a call:
+# `sub x3 { print "called\n" } x3();` prints called.
+TODO: {
+	local $TODO = 'PCL §63: after a statement block, x<digits> is lexed as the'
+	  . ' repetition operator and a filetest\'s - as a subtraction';
+
+	# the word after the block is a Word, not the x operator
+	test_document 'sub x3 { 1 } x3();', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    x3
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'sub x64 { 1 } x64 1;', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    x64
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x64
+		    Token::Number                  1
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_statement 'my @m = map { 1 } x3();', q{
+		Statement::Variable
+		    Token::Word                my
+		    Token::Symbol                  @m
+		    Token::Operator                =
+		    Token::Word                    map
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		    Token::Word                    x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'BEGIN { 1 } x3();', q{
+		Statement::Scheduled
+		    Token::Word                BEGIN
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document '{ 1 } x3();', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'if (1) { 2 } x3();', q{
+		Statement::Compound
+		    Token::Word                    if
+		    Structure::Condition
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               )
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Number                  2
+		        Token::Structure               }
+		Statement
+		    Token::Word                    x3
+		    Structure::List
+		        Token::Structure               (
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'for my $i (1) { } x3();', q{
+		Statement::Compound
+		    Token::Word                for
+		    Token::Word                    my
+		    Token::Symbol                  $i
+		    Structure::List
+		        Token::Structure           (
+		        Statement
+		            Token::Number              1
+		        Token::Structure           )
+		    Structure::Block
+		        Token::Structure           {
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'sub z :lvalue { 1 } x3();', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    z
+		    Token::Operator                :
+		    Token::Attribute               lvalue
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'sub q2 ($) { 1 } x3();', q{
+		Statement::Sub
+		    Token::Word                sub
+		    Token::Word                    q2
+		    Token::Prototype               ($)
+		    Structure::Block
+		        Token::Structure           {
+		        Statement
+		            Token::Number              1
+		        Token::Structure           }
+		Statement
+		    Token::Word                x3
+		    Structure::List
+		        Token::Structure           (
+		        Token::Structure           )
+		    Token::Structure               ;
+	};
+
+	# the word after the block is a Word, not the x operator
+	test_document 'sub g :lvalue ($x) { 1 } x3();', q{
+		Statement::Sub
+		    Token::Word                    sub
+		    Token::Word                        g
+		    Token::Operator                    :
+		    Token::Attribute                   lvalue
+		    Structure::Signature
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  $x
+		        Token::Structure               )
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Number                  1
+		        Token::Structure               }
+		Statement
+		    Token::Word                    x3
+		    Structure::List
+		        Token::Structure               (
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# a filetest starts the next statement
+	test_document 'if (1) { 2 } -e $f;', q{
+		Statement::Compound
+		    Token::Word                    if
+		    Structure::Condition
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Number                  1
+		        Token::Structure               )
+		    Structure::Block
+		        Token::Structure               {
+		        Statement
+		            Token::Number                  2
+		        Token::Structure               }
+		Statement
+		    Token::Operator                -e
+		    Token::Symbol                      $f
+		    Token::Structure                   ;
+	};
+}
+
+# the x operator (control)
+test_statement '$a x3;', q{
+	Token::Symbol     $a
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement 'my $s = do { "a" } x3;', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $s
+	    Token::Operator                       =
+	    Token::Word                           do
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "a"
+	        Token::Structure                  }
+	    Token::Operator                       x
+	    Token::Number                         3
+	    Token::Structure                      ;
+};
+
+# the x operator (control)
+test_statement 'my $h = { a => 1 } x 2;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $h
+	    Token::Operator                    =
+	    Structure::Constructor
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	            Token::Operator                =>
+	            Token::Number                  1
+	        Token::Structure               }
+	    Token::Operator                    x
+	    Token::Number                      2
+	    Token::Structure                   ;
+};
+
+# the x operator (control)
+test_statement 'my $c = sub ($) { 1 } x 2;', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $c
+	    Token::Operator                =
+	    Token::Word                    sub
+	    Token::Prototype               ($)
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Operator                x
+	    Token::Number                  2
+	    Token::Structure               ;
+};
+
+# the x operator (control)
+test_statement 'my @l = (1, 2) x3;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  1
+	            Token::Operator                ,
+	            Token::Number                  2
+	        Token::Structure               )
+	    Token::Operator                    x
+	    Token::Number                      3
+	    Token::Structure                   ;
+};
+
+# the x operator (control)
+test_statement '$h{a} x3;', q{
+	Token::Symbol              $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                x
+	Token::Number                  3
+	Token::Structure               ;
+};
+
+# a subtraction (control)
+test_statement 'my $v = do { 5 } -1;', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $v
+	    Token::Operator                =
+	    Token::Word                    do
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              5
+	        Token::Structure           }
+	    Token::Operator                -
+	    Token::Number                  1
+	    Token::Structure               ;
 };
