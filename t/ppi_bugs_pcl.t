@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 402 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 406 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -6761,3 +6761,31 @@ test_document q{
 	Statement::End
 	    Token::Separator      __END__
 };
+
+# §65 -- a CR in the source is a character of the program: perl reads a
+# CR inside a string literal or the __DATA__ section as itself
+# (`eval "'a\r\nb'"` has length 4), and converts only the CR LF line
+# ends inside a here-doc body or a multi-line literal of a source FILE.
+# PPI rewrites every CR LF, CR CR LF and lone CR of the source to LF
+# before it tokenizes, so no token can hold a CR.
+TODO: {
+	local $TODO =
+	  'PCL §65: every CR LF and lone CR in the source is rewritten to LF';
+	is cr_token( "my \$x = q{a\r\nb};\n", 'Quote::Literal' ), "q{a\r\nb}",
+	  'a CR LF inside q{}: the token keeps the CR';
+	is cr_token( "my \$y = \"c\rd\";\n", 'Quote::Double' ), "\"c\rd\"",
+	  'a lone CR inside "": the token keeps the CR';
+	is cr_token( "print 1;\n__DATA__\nj\r\nk\n", 'Data' ), "j\r\nk\n",
+	  'a CR LF in the __DATA__ section: the token keeps the CR';
+}
+
+sub cr_token {
+	my ( $code, $class, @options ) = @_;
+	my $doc = PPI::Document->new( \$code, @options ) or return '';
+	my ($token) = grep { $_->isa("PPI::Token::$class") } $doc->tokens;
+	return $token ? $token->content : '';
+}
+is
+  scalar( grep { $_->isa('PPI::Statement') }
+	  PPI::Document->new( \"my \$a = 1;\r\nmy \$b = 2;\r\n" )->children ), 2,
+  'CR LF line ends still end lines (control)';
