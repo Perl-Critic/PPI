@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 406 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 432 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -6789,3 +6789,301 @@ is
   scalar( grep { $_->isa('PPI::Statement') }
 	  PPI::Document->new( \"my \$a = 1;\r\nmy \$b = 2;\r\n" )->children ), 2,
   'CR LF line ends still end lines (control)';
+
+# §66 -- x<digits> where perl expects a TERM: perl reads x3 as the
+# repetition operator x 3 only where it expects an operator (toke.c:
+# case 'x' tests PL_expect == XOPERATOR).  After a builtin that takes
+# an operand (print, return, sort, defined, the if of a statement
+# modifier, ...) it expects a term; in the filehandle slot of
+# print $fh LIST it reads the whole word after the handle (toke.c, case
+# '$': only a binary-operator keyword such as x itself keeps the
+# operator); and a number is never followed by an opening paren, so
+# x3() is a call wherever it stands:
+# `sub x3 { "X3" } print STDOUT x3(), "\n";` prints X3.
+TODO: {
+	local $TODO = 'PCL §66: x<digits> where perl expects a term is lexed as the'
+	  . ' repetition operator';
+
+	# Word=x64, not the x operator
+	test_statement 'print x64(), "\n";', q{
+		Token::Word           print
+		Token::Word               x64
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Operator           ,
+		Token::Quote::Double      "\n"
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print STDOUT x3(), "\n";', q{
+		Token::Word           print
+		Token::Word               STDOUT
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Operator           ,
+		Token::Quote::Double      "\n"
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print x3() x2;', q{
+		Token::Word           print
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Operator           x
+		Token::Number             2
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print $fh x3();', q{
+		Token::Word           print
+		Token::Symbol             $fh
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print $fh x3;', q{
+		Token::Word       print
+		Token::Symbol         $fh
+		Token::Word           x3
+		Token::Structure      ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'say STDERR x3();', q{
+		Token::Word           say
+		Token::Word               STDERR
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'return x3();', q{
+		Statement::Break
+		    Token::Word               return
+		    Token::Word                   x3
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'my @s = sort x3 @l;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             @s
+		    Token::Operator           =
+		    Token::Word               sort
+		    Token::Word               x3
+		    Token::Symbol             @l
+		    Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print 1 if x3();', q{
+		Token::Word           print
+		Token::Number             1
+		Token::Word               if
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'my $d = defined x3();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $d
+		    Token::Operator               =
+		    Token::Word                   defined
+		    Token::Word                   x3
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'print x3 1;', q{
+		Token::Word       print
+		Token::Word           x3
+		Token::Number         1
+		Token::Structure      ;
+	};
+
+	# Word=x, not the x operator
+	test_statement 'print x 3;', q{
+		Token::Word       print
+		Token::Word           x
+		Token::Number         3
+		Token::Structure      ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'CORE::print x3();', q{
+		Token::Word           CORE::print
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+
+	# Word=x3, not the x operator
+	test_statement 'foo x3();', q{
+		Token::Word           foo
+		Token::Word               x3
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+}
+
+# the x operator (control)
+test_statement 'print $s x 3;', q{
+	Token::Word       print
+	Token::Symbol         $s
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# the keyword x after a bareword handle: PPI keeps the x operator, but perl
+# rejects this line (it takes x for a word, then finds 3)
+test_statement 'print STDOUT x 3;', q{
+	Token::Word       print
+	Token::Word           STDOUT
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# x3 after a constant C: the x operator (if C is not a constant, perl
+# reads C x3 as the method call 'x3'->C)
+test_statement 'print C x3;', q{
+	Token::Word       print
+	Token::Word           C
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement 'print "a" x3;', q{
+	Token::Word           print
+	Token::Quote::Double      "a"
+	Token::Operator           x
+	Token::Number             3
+	Token::Structure          ;
+};
+
+# the x operator (control)
+test_statement 'print STDOUT "a" x3;', q{
+	Token::Word           print
+	Token::Word               STDOUT
+	Token::Quote::Double      "a"
+	Token::Operator           x
+	Token::Number             3
+	Token::Structure          ;
+};
+
+# the x operator (control)
+test_statement 'my @r = (1) x3;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @r
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Operator                    x
+	    Token::Number                      3
+	    Token::Structure                   ;
+};
+
+# the x operator (control)
+test_statement 'print time x 3;', q{
+	Token::Word       print
+	Token::Word           time
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement 'print __PACKAGE__ x 2;', q{
+	Token::Word       print
+	Token::Word           __PACKAGE__
+	Token::Operator       x
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement '$o->print x 3;', q{
+	Token::Symbol     $o
+	Token::Operator       ->
+	Token::Word           print
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement 'print $s x$n;', q{
+	Token::Word       print
+	Token::Symbol         $s
+	Token::Operator       x
+	Token::Symbol         $n
+	Token::Structure      ;
+};
+
+# the x operator (control)
+test_statement 'print {$fh} "a" x3;', q{
+	Token::Word            print
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $fh
+	    Token::Structure       }
+	Token::Quote::Double       "a"
+	Token::Operator            x
+	Token::Number              3
+	Token::Structure           ;
+};
+
+# the x operator (control)
+test_statement 'my $r = $s x (3);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $r
+	    Token::Operator                    =
+	    Token::Symbol                      $s
+	    Token::Operator                    x
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Number                  3
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
