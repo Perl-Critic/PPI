@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 432 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 446 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -7077,4 +7077,310 @@ test_statement 'my $r = $s x (3);', q{
 	            Token::Number                  3
 	        Token::Structure               )
 	    Token::Structure                   ;
+};
+
+# §67 -- the first { inside an anonymous array or hash constructor is an
+# anonymous hash, whatever follows it: perl expects a term after [ (and
+# after the { of an anonymous hash), and where it expects a term a { is
+# always an anonymous hash (toke.c yyl_leftcurly: XTERM makes HASHBRACK;
+# the look-ahead that tells a block from a hash runs only where a
+# statement or a block may start):
+# `my $r = [ { \1, "abc" } ]; print ref $r->[0];` prints HASH.
+TODO: {
+	local $TODO = 'PCL §67: the first { inside a constructor is lexed as a'
+	  . ' block unless a literal and a comma follow';
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my @t = ( [ { \1 , "abc" } => "x" ] );', q{
+		Statement::Variable
+		    Token::Word                                       my
+		    Token::Symbol                                         @t
+		    Token::Operator                                       =
+		    Structure::List
+		        Token::Structure                                  (
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                                  [
+		                Statement
+		                    Structure::Constructor
+		                        Token::Structure                                  {
+		                        Statement
+		                            Token::Cast                                       \
+		                            Token::Number                                     1
+		                            Token::Operator                                   ,
+		                            Token::Quote::Double                              "abc"
+		                        Token::Structure                                  }
+		                    Token::Operator                                   =>
+		                    Token::Quote::Double                              "x"
+		                Token::Structure                                  ]
+		        Token::Structure                                  )
+		    Token::Structure                                      ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = [ { $x, 1 } ];', q{
+		Statement::Variable
+		    Token::Word                          my
+		    Token::Symbol                            $r
+		    Token::Operator                          =
+		    Structure::Constructor
+		        Token::Structure                     [
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                     {
+		                Statement
+		                    Token::Symbol                        $x
+		                    Token::Operator                      ,
+		                    Token::Number                        1
+		                Token::Structure                     }
+		        Token::Structure                     ]
+		    Token::Structure                         ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = [ { foo(), 1 } ];', q{
+		Statement::Variable
+		    Token::Word                               my
+		    Token::Symbol                                 $r
+		    Token::Operator                               =
+		    Structure::Constructor
+		        Token::Structure                          [
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                          {
+		                Statement
+		                    Token::Word                               foo
+		                    Structure::List
+		                        Token::Structure                          (
+		                        Token::Structure                          )
+		                    Token::Operator                           ,
+		                    Token::Number                             1
+		                Token::Structure                          }
+		        Token::Structure                          ]
+		    Token::Structure                              ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = [ { %h } ];', q{
+		Statement::Variable
+		    Token::Word                         my
+		    Token::Symbol                           $r
+		    Token::Operator                         =
+		    Structure::Constructor
+		        Token::Structure                    [
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                    {
+		                Statement
+		                    Token::Symbol                       %h
+		                Token::Structure                    }
+		        Token::Structure                    ]
+		    Token::Structure                        ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = [ { %$h, a => 1 } ];', q{
+		Statement::Variable
+		    Token::Word                          my
+		    Token::Symbol                            $r
+		    Token::Operator                          =
+		    Structure::Constructor
+		        Token::Structure                     [
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                     {
+		                Statement
+		                    Token::Cast                          %
+		                    Token::Symbol                        $h
+		                    Token::Operator                      ,
+		                    Token::Word                          a
+		                    Token::Operator                      =>
+		                    Token::Number                        1
+		                Token::Structure                     }
+		        Token::Structure                     ]
+		    Token::Structure                         ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = [ { lc($x), 1 } ];', q{
+		Statement::Variable
+		    Token::Word                                    my
+		    Token::Symbol                                      $r
+		    Token::Operator                                    =
+		    Structure::Constructor
+		        Token::Structure                               [
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                               {
+		                Statement
+		                    Token::Word                                    lc
+		                    Structure::List
+		                        Token::Structure                               (
+		                        Statement::Expression
+		                            Token::Symbol                                  $x
+		                        Token::Structure                               )
+		                    Token::Operator                                ,
+		                    Token::Number                                  1
+		                Token::Structure                               }
+		        Token::Structure                               ]
+		    Token::Structure                                   ;
+	};
+
+	# the { inside the constructor is an anonymous hash
+	test_statement 'my $r = { { %$h } => 1 };', q{
+		Statement::Variable
+		    Token::Word                         my
+		    Token::Symbol                           $r
+		    Token::Operator                         =
+		    Structure::Constructor
+		        Token::Structure                    {
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                    {
+		                Statement
+		                    Token::Cast                         %
+		                    Token::Symbol                       $h
+		                Token::Structure                    }
+		            Token::Operator                     =>
+		            Token::Number                       1
+		        Token::Structure                    }
+		    Token::Structure                        ;
+	};
+}
+
+# PPI::Structure::Constructor (control)
+test_statement 'my $r = [ { "abc", 1 } ];', q{
+	Statement::Variable
+	    Token::Word                               my
+	    Token::Symbol                                 $r
+	    Token::Operator                               =
+	    Structure::Constructor
+	        Token::Structure                          [
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                          {
+	                Statement
+	                    Token::Quote::Double                      "abc"
+	                    Token::Operator                           ,
+	                    Token::Number                             1
+	                Token::Structure                          }
+	        Token::Structure                          ]
+	    Token::Structure                              ;
+};
+
+# PPI::Structure::Constructor (control)
+test_statement 'my $r = [ {} ];', q{
+	Statement::Variable
+	    Token::Word                         my
+	    Token::Symbol                           $r
+	    Token::Operator                         =
+	    Structure::Constructor
+	        Token::Structure                    [
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                    {
+	                Token::Structure                    }
+	        Token::Structure                    ]
+	    Token::Structure                        ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my $r = [ do { "abc", 1 } ];', q{
+	Statement::Variable
+	    Token::Word                               my
+	    Token::Symbol                                 $r
+	    Token::Operator                               =
+	    Structure::Constructor
+	        Token::Structure                          [
+	        Statement
+	            Token::Word                               do
+	            Structure::Block
+	                Token::Structure                          {
+	                Statement
+	                    Token::Quote::Double                      "abc"
+	                    Token::Operator                               ,
+	                    Token::Number                                 1
+	                Token::Structure                          }
+	        Token::Structure                          ]
+	    Token::Structure                              ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my $r = [ sub { 1 } ];', q{
+	Statement::Variable
+	    Token::Word                        my
+	    Token::Symbol                          $r
+	    Token::Operator                        =
+	    Structure::Constructor
+	        Token::Structure                   [
+	        Statement
+	            Token::Word                        sub
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      1
+	                Token::Structure                   }
+	        Token::Structure                   ]
+	    Token::Structure                       ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my $r = [ eval { 1 } ];', q{
+	Statement::Variable
+	    Token::Word                        my
+	    Token::Symbol                          $r
+	    Token::Operator                        =
+	    Structure::Constructor
+	        Token::Structure                   [
+	        Statement
+	            Token::Word                        eval
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      1
+	                Token::Structure                   }
+	        Token::Structure                   ]
+	    Token::Structure                       ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my $r = [ map { $_ } @l ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Word                       map
+	            Structure::Block
+	                Token::Structure                  {
+	                Statement
+	                    Token::Magic                      $_
+	                Token::Structure                  }
+	            Token::Symbol                     @l
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my $r = [ grep { $_, 1 } @l ];', q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            $r
+	    Token::Operator                          =
+	    Structure::Constructor
+	        Token::Structure                     [
+	        Statement
+	            Token::Word                          grep
+	            Structure::Block
+	                Token::Structure                     {
+	                Statement
+	                    Token::Magic                         $_
+	                    Token::Operator                          ,
+	                    Token::Number                            1
+	                Token::Structure                     }
+	            Token::Symbol                        @l
+	        Token::Structure                     ]
+	    Token::Structure                         ;
 };
