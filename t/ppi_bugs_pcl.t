@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 446 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 453 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -6763,16 +6763,59 @@ test_document q{
 # (`eval "'a\r\nb'"` has length 4), and converts only the CR LF line
 # ends inside a here-doc body or a multi-line literal of a source FILE.
 # PPI rewrites every CR LF, CR CR LF and lone CR of the source to LF
-# before it tokenizes, so no token can hold a CR.
+# before it tokenizes, so no token can hold a CR.  That normalisation is
+# PPI's documented behaviour (t/06_round_trip.t compares against it), so
+# the fix is an opt-in: PPI::Document->new(\$source, keep_line_endings => 1)
+# tokenizes the source as it is, lines ending at LF -- a lone CR is a
+# character, as for perl, and a CR LF ends a here-doc's terminator line.
 TODO: {
 	local $TODO =
 	  'PCL §65: every CR LF and lone CR in the source is rewritten to LF';
-	is cr_token( "my \$x = q{a\r\nb};\n", 'Quote::Literal' ), "q{a\r\nb}",
-	  'a CR LF inside q{}: the token keeps the CR';
-	is cr_token( "my \$y = \"c\rd\";\n", 'Quote::Double' ), "\"c\rd\"",
-	  'a lone CR inside "": the token keeps the CR';
-	is cr_token( "print 1;\n__DATA__\nj\r\nk\n", 'Data' ), "j\r\nk\n",
+	is cr_token(
+		"my \$x = q{a\r\nb};\n",
+		'Quote::Literal',
+		keep_line_endings => 1
+	  ),
+	  "q{a\r\nb}", 'a CR LF inside q{}: the token keeps the CR';
+	is cr_token(
+		"my \$y = \"c\rd\";\n",
+		'Quote::Double',
+		keep_line_endings => 1
+	  ),
+	  "\"c\rd\"", 'a lone CR inside "": the token keeps the CR';
+	is cr_token( "print 1;\n__DATA__\nj\r\nk\n", 'Data',
+		keep_line_endings => 1 ), "j\r\nk\n",
 	  'a CR LF in the __DATA__ section: the token keeps the CR';
+	is cr_token( "print 1;\r\n__END__\r\nz\r\n", 'End',
+		keep_line_endings => 1 ), "z\r\n",
+	  'a CR LF after __END__: the token keeps the CR';
+	{
+		my $doc =
+		  PPI::Document->new( \"my \$v = <<\"T\";\r\nx\r\nT\r\nprint 1;\r\n",
+			keep_line_endings => 1 );
+		my ($heredoc) = grep { $_->isa('PPI::Token::HereDoc') } $doc->tokens;
+		is join( '|', $heredoc->heredoc ), "x\r\n",
+		  'a CR LF here-doc: the body keeps the CR';
+	}
+	{
+		my $source =
+"my \$a = \"c\rd\";\r\n# note\r\nmy \$b = <<'E';\r\nq\rr\r\nE\r\nprint 1;\r\n__END__\r\nz\r\n";
+		my $doc = PPI::Document->new( \$source, keep_line_endings => 1 );
+		is $doc->serialize, $source,
+		  'keep_line_endings: the document serializes to the exact bytes';
+	}
+	is
+	  scalar PPI::Document->new( \"# a\rprint 2;\nprint 3;\n",
+		keep_line_endings => 1 )->schildren, 1,
+	  'a lone CR does not end a comment (perl reads lines at LF)';
+	{
+		my $doc = PPI::Document->new( \"my \$a = 1;\rmy \$b = 2;\nmy \$c;\n",
+			keep_line_endings => 1 );
+		my ($symbol) =
+		  grep { $_->isa('PPI::Token::Symbol') && $_->content eq '$b' }
+		  $doc->tokens;
+		is $symbol->line_number, 1, 'a lone CR does not start a line';
+	}
 }
 
 sub cr_token {
@@ -6785,6 +6828,11 @@ is
   scalar( grep { $_->isa('PPI::Statement') }
 	  PPI::Document->new( \"my \$a = 1;\r\nmy \$b = 2;\r\n" )->children ), 2,
   'CR LF line ends still end lines (control)';
+is scalar PPI::Document->new( \"my \$v = <<\"T\";\r\nx\r\nT\r\nprint 1;\r\n",
+	keep_line_endings => 1 )->schildren, 2,
+  'a CR LF here-doc: TERM CR LF ends it, the next statement is its own';
+is cr_token( "my \$x = q{a\r\nb};\n", 'Quote' ), "q{a\nb}",
+  'without keep_line_endings the source is normalised to LF (control)';
 
 # §66 -- x<digits> where perl expects a TERM: perl reads x3 as the
 # repetition operator x 3 only where it expects an operator (toke.c:
