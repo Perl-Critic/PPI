@@ -6768,9 +6768,7 @@ test_document q{
 # the fix is an opt-in: PPI::Document->new(\$source, keep_line_endings => 1)
 # tokenizes the source as it is, lines ending at LF -- a lone CR is a
 # character, as for perl, and a CR LF ends a here-doc's terminator line.
-TODO: {
-	local $TODO =
-	  'PCL §65: every CR LF and lone CR in the source is rewritten to LF';
+{
 	is cr_token(
 		"my \$x = q{a\r\nb};\n",
 		'Quote::Literal',

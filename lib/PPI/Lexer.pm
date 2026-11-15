@@ -163,7 +163,8 @@ sub _lex_input {
 	$self = ref $self ? $self : $self->new;
 
 	# Create the Tokenizer
-	my $Tokenizer = eval { X_TOKENIZER->new($input) };
+	my @tokenizer_args = $args{keep_line_endings} ? ( keep_line_endings => 1 ) : ();
+	my $Tokenizer = eval { X_TOKENIZER->new($input, @tokenizer_args) };
 	return    #
 	  $@
 	  ? $self->_error( _INSTANCE( $@, 'PPI::Exception' ) ? $@->message : $@ )
