@@ -473,50 +473,47 @@ UNDERSCORE: {
 		Word=print Symbol=&_ Structure=( Structure=) Structure=;
 	};
 
-  TODO: {
-		local $TODO = 'a lone _ outside filetests and stat is lexed as Magic';
-		significant_tokens_are 'sub _ { "x" } print _(), "y";', q{
-			Word=sub Word=_ Structure={ Quote::Double="x" Structure=}
-			Word=print Word=_ Structure=( Structure=) Operator=, Quote::Double="y"
-			Structure=;
-		};
-		significant_tokens_are 'print _("text");', q{
-			Word=print Word=_ Structure=( Quote::Double="text" Structure=)
-			Structure=;
-		};
-		significant_tokens_are 'print _ ("text");', q{
-			Word=print Word=_ Structure=( Quote::Double="text" Structure=)
-			Structure=;
-		};
-		significant_tokens_are 'my %h = (_ => 1);', q{
-			Word=my Symbol=%h Operator== Structure=( Word=_ Operator==> Number=1
-			Structure=) Structure=;
-		};
-		significant_tokens_are 'my $v = __PACKAGE__->_();', q{
-			Word=my Symbol=$v Operator== Word=__PACKAGE__ Operator=-> Word=_
-			Structure=( Structure=) Structure=;
-		};
-		significant_tokens_are 'my $v = $o->_;', q{
-			Word=my Symbol=$v Operator== Symbol=$o Operator=-> Word=_ Structure=;
-		};
-		significant_tokens_are 'my @l = sort _ @x;', q{
-			Word=my Symbol=@l Operator== Word=sort Word=_ Symbol=@x Structure=;
-		};
-		significant_tokens_are 'my $v = $h{_};', q{
-			Word=my Symbol=$v Operator== Symbol=$h Structure={ Word=_ Structure=}
-			Structure=;
-		};
-		significant_tokens_are 'my @v = @h{_, "a"};', q{
-			Word=my Symbol=@v Operator== Symbol=@h Structure={ Word=_ Operator=,
-			Quote::Double="a" Structure=} Structure=;
-		};
-		significant_tokens_are 'my $v = _;', q{
-			Word=my Symbol=$v Operator== Word=_ Structure=;
-		};
-		significant_tokens_are '_+1;', q{
-			Word=_ Operator=+ Number=1 Structure=;
-		};
-	}
+	significant_tokens_are 'sub _ { "x" } print _(), "y";', q{
+		Word=sub Word=_ Structure={ Quote::Double="x" Structure=}
+		Word=print Word=_ Structure=( Structure=) Operator=, Quote::Double="y"
+		Structure=;
+	};
+	significant_tokens_are 'print _("text");', q{
+		Word=print Word=_ Structure=( Quote::Double="text" Structure=)
+		Structure=;
+	};
+	significant_tokens_are 'print _ ("text");', q{
+		Word=print Word=_ Structure=( Quote::Double="text" Structure=)
+		Structure=;
+	};
+	significant_tokens_are 'my %h = (_ => 1);', q{
+		Word=my Symbol=%h Operator== Structure=( Word=_ Operator==> Number=1
+		Structure=) Structure=;
+	};
+	significant_tokens_are 'my $v = __PACKAGE__->_();', q{
+		Word=my Symbol=$v Operator== Word=__PACKAGE__ Operator=-> Word=_
+		Structure=( Structure=) Structure=;
+	};
+	significant_tokens_are 'my $v = $o->_;', q{
+		Word=my Symbol=$v Operator== Symbol=$o Operator=-> Word=_ Structure=;
+	};
+	significant_tokens_are 'my @l = sort _ @x;', q{
+		Word=my Symbol=@l Operator== Word=sort Word=_ Symbol=@x Structure=;
+	};
+	significant_tokens_are 'my $v = $h{_};', q{
+		Word=my Symbol=$v Operator== Symbol=$h Structure={ Word=_ Structure=}
+		Structure=;
+	};
+	significant_tokens_are 'my @v = @h{_, "a"};', q{
+		Word=my Symbol=@v Operator== Symbol=@h Structure={ Word=_ Operator=,
+		Quote::Double="a" Structure=} Structure=;
+	};
+	significant_tokens_are 'my $v = _;', q{
+		Word=my Symbol=$v Operator== Word=_ Structure=;
+	};
+	significant_tokens_are '_+1;', q{
+		Word=_ Operator=+ Number=1 Structure=;
+	};
 }
 
 

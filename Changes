@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- parse a lone _ as a word, as perl does, except as the operand of a
+	  filetest, stat or lstat, where it stays the stat filehandle; so
+	  _ => 1, $h{_}, sub _ and calls like _("text") now parse correctly
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where

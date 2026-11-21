@@ -243,16 +243,10 @@ KEYWORDS_AS_SUB_NAMES: {
 }
 
 SUB_NAMED_UNDERSCORE: {
-  TODO: {
-		local $TODO = 'the _ naming a sub is lexed as the stat filehandle';
-		test_subs(
-			prepare_sub_test(
-				[ '{ 1 }', 'PPI::Structure::Block', '{ 1 }' ], '_'
-			)
-		);
-		test_subs(
-			prepare_sub_test( [ ';', 'PPI::Token::Structure', ';' ], '_' ) );
-	}
+	test_subs(
+		prepare_sub_test( [ '{ 1 }', 'PPI::Structure::Block', '{ 1 }' ], '_' )
+	);
+	test_subs( prepare_sub_test( [ ';', 'PPI::Token::Structure', ';' ], '_' ) );
 }
 
 sub strip_ws_padding {
