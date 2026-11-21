@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 453 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 471 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -7424,4 +7424,208 @@ test_statement 'my $r = [ grep { $_, 1 } @l ];', q{
 	            Token::Symbol                        @l
 	        Token::Structure                     ]
 	    Token::Structure                         ;
+};
+
+# §68 -- __FILE__, __LINE__, __PACKAGE__, __SUB__ and __CLASS__ take no
+# operand: each is a whole term (toke.c FUN0OP / FUN0: PL_expect =
+# XOPERATOR after it), so what follows is an operator -- a - before a
+# digit subtracts, a . before a digit concatenates, a % or a * is the
+# arithmetic operator:
+# `print __LINE__-1, " ", __FILE__.1, "\n";` prints `0 -e1` under -e.
+TODO: {
+	local $TODO = 'PCL §68: after __FILE__ / __LINE__ / __PACKAGE__ / __SUB__ /'
+	  . ' __CLASS__ an operator is read as the start of a term';
+
+	# Operator=- after the term
+	test_statement 'print __LINE__-1;', q{
+		Token::Word       print
+		Token::Word           __LINE__
+		Token::Operator       -
+		Token::Number         1
+		Token::Structure      ;
+	};
+
+	# Operator=- after the term
+	test_statement 'my $l = __LINE__ -1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $l
+		    Token::Operator           =
+		    Token::Word               __LINE__
+		    Token::Operator           -
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+
+	# Operator=- after the term
+	test_statement 'is( $@, sprintf("%d", __LINE__ -1) );', q{
+		Token::Word                           is
+		Structure::List
+		    Token::Structure                      (
+		    Statement::Expression
+		        Token::Magic                          $@
+		        Token::Operator                       ,
+		        Token::Word                           sprintf
+		        Structure::List
+		            Token::Structure                      (
+		            Statement::Expression
+		                Token::Quote::Double                  "%d"
+		                Token::Operator                       ,
+		                Token::Word                           __LINE__
+		                Token::Operator                       -
+		                Token::Number                         1
+		            Token::Structure                      )
+		    Token::Structure                      )
+		Token::Structure                          ;
+	};
+
+	# Operator=- after the term
+	test_statement 'my $n = __PACKAGE__-1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Word               __PACKAGE__
+		    Token::Operator           -
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+
+	# Operator=- after the term
+	test_statement 'my $n = __SUB__-1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Word               __SUB__
+		    Token::Operator           -
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+
+	# Operator=- after the term
+	test_statement 'my $n = __CLASS__-1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Word               __CLASS__
+		    Token::Operator           -
+		    Token::Number             1
+		    Token::Structure          ;
+	};
+
+	# Operator=. after the term
+	test_statement 'print __FILE__.1;', q{
+		Token::Word       print
+		Token::Word           __FILE__
+		Token::Operator       .
+		Token::Number         1
+		Token::Structure      ;
+	};
+
+	# Operator=. after the term
+	test_statement 'print __FILE__ .1;', q{
+		Token::Word       print
+		Token::Word           __FILE__
+		Token::Operator       .
+		Token::Number         1
+		Token::Structure      ;
+	};
+
+	# Operator=. after the term
+	test_statement 'print __LINE__.5;', q{
+		Token::Word       print
+		Token::Word           __LINE__
+		Token::Operator       .
+		Token::Number         5
+		Token::Structure      ;
+	};
+
+	# Operator=% after the term
+	test_statement 'print __LINE__ %h;', q{
+		Token::Word       print
+		Token::Word           __LINE__
+		Token::Operator       %
+		Token::Word           h
+		Token::Structure      ;
+	};
+
+	# Operator=* after the term
+	test_statement 'print __LINE__ *f();', q{
+		Token::Word           print
+		Token::Word               __LINE__
+		Token::Operator           *
+		Token::Word               f
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+}
+
+# Operator=- (control)
+test_statement 'print time-1;', q{
+	Token::Word       print
+	Token::Word           time
+	Token::Operator       -
+	Token::Number         1
+	Token::Structure      ;
+};
+
+# Operator=- (control)
+test_statement 'print __LINE__ - 1;', q{
+	Token::Word       print
+	Token::Word           __LINE__
+	Token::Operator       -
+	Token::Number         1
+	Token::Structure      ;
+};
+
+# Number=-1 (control)
+test_statement 'print __LINE__, -1;', q{
+	Token::Word       print
+	Token::Word           __LINE__
+	Token::Operator       ,
+	Token::Number         -1
+	Token::Structure      ;
+};
+
+# Number=-1 (control)
+test_statement 'print -1;', q{
+	Token::Word       print
+	Token::Number         -1
+	Token::Structure      ;
+};
+
+# Operator=x (control)
+test_statement 'print __LINE__ x2;', q{
+	Token::Word       print
+	Token::Word           __LINE__
+	Token::Operator       x
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Operator=/ (control)
+test_statement 'print __LINE__ / 2;', q{
+	Token::Word       print
+	Token::Word           __LINE__
+	Token::Operator       /
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Operator=-> (control)
+test_statement 'print __PACKAGE__->can("f");', q{
+	Token::Word                   print
+	Token::Word                       __PACKAGE__
+	Token::Operator                   ->
+	Token::Word                       can
+	Structure::List
+	    Token::Structure              (
+	    Statement::Expression
+	        Token::Quote::Double          "f"
+	    Token::Structure              )
+	Token::Structure                  ;
 };
