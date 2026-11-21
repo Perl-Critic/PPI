@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 471 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 500 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -7623,4 +7623,457 @@ test_statement 'print __PACKAGE__->can("f");', q{
 	        Token::Quote::Double          "f"
 	    Token::Structure              )
 	Token::Structure                  ;
+};
+
+# §69 -- << after a TERM is the left shift: a here-doc starts only where
+# perl expects a term (toke.c yyl_leftpointy: under XOPERATOR << is
+# SHop(OP_LEFT_SHIFT); scan_heredoc runs otherwise), so after a number,
+# a variable, a ), a ], the } of a subscript, a method name, a postfix
+# ++ or a string, <<NAME is a shift by a call of NAME:
+# `my $n = (1<<index("ab","b")); print $n;` prints 2.  (In the
+# filehandle slot of print $fh <<EOT the here-doc stays, as for perl.)
+TODO: {
+	local $TODO = 'PCL §69: << after a term is lexed as a here-doc when a word'
+	  . ' or a quote follows';
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = (1<<index("ab","a"));', q{
+		Statement::Variable
+		    Token::Word                               my
+		    Token::Symbol                                 $n
+		    Token::Operator                               =
+		    Structure::List
+		        Token::Structure                          (
+		        Statement::Expression
+		            Token::Number                             1
+		            Token::Operator                           <<
+		            Token::Word                               index
+		            Structure::List
+		                Token::Structure                          (
+		                Statement::Expression
+		                    Token::Quote::Double                      "ab"
+		                    Token::Operator                           ,
+		                    Token::Quote::Double                      "a"
+		                Token::Structure                          )
+		        Token::Structure                          )
+		    Token::Structure                              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = 1<<length("ab");', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         $n
+		    Token::Operator                       =
+		    Token::Number                         1
+		    Token::Operator                       <<
+		    Token::Word                           length
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Quote::Double              "ab"
+		        Token::Structure                  )
+		    Token::Structure                      ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = $x<<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Symbol                 $x
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = 1 <<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Number                 1
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = 1<<f;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Number             1
+		    Token::Operator           <<
+		    Token::Word               f
+		    Token::Structure          ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement '$num |= (1<<index($D_flags, $_)) for split //, $on;', q{
+		Token::Symbol                      $num
+		Token::Operator                        |=
+		Structure::List
+		    Token::Structure                   (
+		    Statement::Expression
+		        Token::Number                      1
+		        Token::Operator                    <<
+		        Token::Word                        index
+		        Structure::List
+		            Token::Structure                   (
+		            Statement::Expression
+		                Token::Symbol                      $D_flags
+		                Token::Operator                    ,
+		                Token::Magic                       $_
+		            Token::Structure                   )
+		    Token::Structure                   )
+		Token::Word                            for
+		Token::Word                            split
+		Token::Regexp::Match                   //
+		Token::Operator                        ,
+		Token::Symbol                          $on
+		Token::Structure                       ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = $a[0]<<f();', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $n
+		    Token::Operator                    =
+		    Token::Symbol                      $a
+		    Structure::Subscript
+		        Token::Structure               [
+		        Statement::Expression
+		            Token::Number                  0
+		        Token::Structure               ]
+		    Token::Operator                    <<
+		    Token::Word                        f
+		    Structure::List
+		        Token::Structure               (
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = $h{a}<<f();', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $n
+		    Token::Operator                    =
+		    Token::Symbol                      $h
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Operator                    <<
+		    Token::Word                        f
+		    Structure::List
+		        Token::Structure               (
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = f()<<g();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Operator               <<
+		    Token::Word                   g
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = $i++<<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Symbol                 $i
+		    Token::Operator               ++
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = $o->m<<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Symbol                 $o
+		    Token::Operator               ->
+		    Token::Word                   m
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = "1"<<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Quote::Double          "1"
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = time<<f();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Word                   time
+		    Token::Operator               <<
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# the left shift, not a here-doc
+	test_statement 'print $fh<<EOT;', q{
+		Token::Word       print
+		Token::Symbol         $fh
+		Token::Operator       <<
+		Token::Word           EOT
+		Token::Structure      ;
+	};
+}
+TODO: {
+	local $TODO = 'PCL §69: << after a term is lexed as a here-doc when a word'
+	  . ' or a quote follows';
+
+	# the left shift, not a here-doc
+	test_statement 'my $n = 1 << "EOT";', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Number                 1
+		    Token::Operator               <<
+		    Token::Quote::Double          "EOT"
+		    Token::Structure              ;
+	};
+}
+
+# a here-doc (control)
+test_document q{
+	print <<EOT;
+	x
+	EOT
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	print <<"EOT";
+	x
+	EOT
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::HereDoc            <<"EOT"
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	print <<~EOT;
+	  x
+	  EOT
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::HereDoc            <<~EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	push @a, <<EOT;
+	x
+	EOT
+}, q{
+	Statement
+	    Token::Word           push
+	    Token::Symbol             @a
+	    Token::Operator           ,
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	my $x = <<EOT . "tail";
+	x
+	EOT
+}, q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 $x
+	    Token::Operator               =
+	    Token::HereDoc                <<EOT
+	    Token::Operator               .
+	    Token::Quote::Double          "tail"
+	    Token::Structure              ;
+};
+
+# a here-doc (control)
+test_document q{
+	print $fh <<EOT;
+	x
+	EOT
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::Symbol             $fh
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	print STDOUT <<EOT;
+	x
+	EOT
+}, q{
+	Statement
+	    Token::Word           print
+	    Token::Word               STDOUT
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	return <<EOT;
+	x
+	EOT
+}, q{
+	Statement::Break
+	    Token::Word           return
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	my @s = sort <<EOT;
+	x
+	EOT
+}, q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::HereDoc            <<EOT
+	    Token::Structure          ;
+};
+
+# a here-doc (control)
+test_document q{
+	my $s = "a" . <<EOT;
+	x
+	EOT
+}, q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 $s
+	    Token::Operator               =
+	    Token::Quote::Double          "a"
+	    Token::Operator               .
+	    Token::HereDoc                <<EOT
+	    Token::Structure              ;
+};
+
+# f(<<A, <<B): two here-docs (control)
+test_document q{
+	f(<<A, <<B);
+	a
+	A
+	b
+	B
+}, q{
+	Statement
+	    Token::Word                    f
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::HereDoc                 <<A
+	            Token::Operator                ,
+	            Token::HereDoc                 <<B
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
+
+# no here-doc (control)
+test_statement 'my $n = 1<<2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Number             1
+	    Token::Operator           <<
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# no here-doc (control)
+test_statement '$x <<= 2;', q{
+	Token::Symbol     $x
+	Token::Operator       <<=
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# no here-doc (control)
+test_statement 'my $n = $x << $y;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $x
+	    Token::Operator           <<
+	    Token::Symbol             $y
+	    Token::Structure          ;
 };
