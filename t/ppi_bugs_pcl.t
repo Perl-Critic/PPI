@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 500 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 516 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -8076,4 +8076,270 @@ test_statement 'my $n = $x << $y;', q{
 	    Token::Operator           <<
 	    Token::Symbol             $y
 	    Token::Structure          ;
+};
+
+# §70 -- a { that starts a statement and is followed by ; is a BLOCK
+# (perlref: `{;` is the disambiguator), and a bare block is a statement
+# of its own: perl reads `{;} print 1;` as an empty block and then the
+# print (toke.c yyl_leftcurly under XSTATE: the brace is a block unless
+# its look-ahead finds a hash; the block's } ends the statement).  An
+# EMPTY {} or { # comment } that starts a statement is an anonymous hash
+# for perl itself (toke.c: a } right after the {, comments skipped, is
+# HASHBRACK; `perl -e '{} print 1'` is a syntax error), so PPI's
+# Constructor there is right (controls).
+TODO: {
+	local $TODO =
+	  'PCL §70: a bare block opened by { ; does not end its statement';
+
+	# the block ends its statement
+	test_document '{;} print 1;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Token::Structure              }
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Structure                  ;
+	};
+
+	# the block ends its statement
+	test_document '{ ; } print 1;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Token::Structure              }
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Structure                  ;
+	};
+
+	# the block ends its statement
+	test_document q{
+		{;
+		# c
+		}
+		print 1;
+	}, q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Token::Structure              }
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Structure                  ;
+	};
+
+	# the block ends its statement
+	test_document '{ ; my $x = 1; } print 1;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Statement::Variable
+		            Token::Word                   my
+		            Token::Symbol                     $x
+		            Token::Operator                   =
+		            Token::Number                     1
+		            Token::Structure                  ;
+		        Token::Structure              }
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Structure                  ;
+	};
+
+	# the block ends its statement
+	test_document '{; a => 1 } print 1;', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Statement
+		            Token::Word                   a
+		            Token::Operator                   =>
+		            Token::Number                     1
+		        Token::Structure              }
+		Statement
+		    Token::Word                   print
+		    Token::Number                     1
+		    Token::Structure                  ;
+	};
+
+	# the block ends its statement
+	test_document '{ ;; } f();', q{
+		Statement::Compound
+		    Structure::Block
+		        Token::Structure              {
+		        Statement::Null
+		            Token::Structure              ;
+		        Statement::Null
+		            Token::Structure              ;
+		        Token::Structure              }
+		Statement
+		    Token::Word                   f
+		    Structure::List
+		        Token::Structure              (
+		        Token::Structure              )
+		    Token::Structure                  ;
+	};
+
+	# the inner block ends its statement
+	test_statement 'sub f { {;} 1 }', q{
+		Statement::Sub
+		    Token::Word                           sub
+		    Token::Word                               f
+		    Structure::Block
+		        Token::Structure                      {
+		        Statement::Compound
+		            Structure::Block
+		                Token::Structure                      {
+		                Statement::Null
+		                    Token::Structure                      ;
+		                Token::Structure                      }
+		        Statement
+		            Token::Number                         1
+		        Token::Structure                      }
+	};
+}
+
+# as perl reads it (control)
+test_document '{ 1 } print 1;', q{
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	Statement
+	    Token::Word                print
+	    Token::Number                  1
+	    Token::Structure               ;
+};
+
+# as perl reads it (control)
+test_document 'L: {;} print 1;', q{
+	Statement::Compound
+	    Token::Label                  L:
+	    Structure::Block
+	        Token::Structure              {
+	        Statement::Null
+	            Token::Structure              ;
+	        Token::Structure              }
+	Statement
+	    Token::Word                   print
+	    Token::Number                     1
+	    Token::Structure                  ;
+};
+
+# as perl reads it (control)
+test_document 'do {;}; print 1;', q{
+	Statement
+	    Token::Word                   do
+	    Structure::Block
+	        Token::Structure              {
+	        Statement::Null
+	            Token::Structure              ;
+	        Token::Structure              }
+	    Token::Structure                  ;
+	Statement
+	    Token::Word                   print
+	    Token::Number                     1
+	    Token::Structure                  ;
+};
+
+# as perl reads it (control)
+test_document '{ }; print 1;', q{
+	Statement
+	    Structure::Constructor
+	        Token::Structure            {
+	        Token::Structure            }
+	    Token::Structure                ;
+	Statement
+	    Token::Word                 print
+	    Token::Number                   1
+	    Token::Structure                ;
+};
+
+# as perl reads it (control)
+test_document '{ "a", 1 }; print 1;', q{
+	Statement
+	    Structure::Constructor
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "a"
+	            Token::Operator                   ,
+	            Token::Number                     1
+	        Token::Structure                  }
+	    Token::Structure                      ;
+	Statement
+	    Token::Word                       print
+	    Token::Number                         1
+	    Token::Structure                      ;
+};
+
+# PPI::Structure::Constructor (control)
+test_statement '{} print 1;', q{
+	Structure::Constructor
+	    Token::Structure        {
+	    Token::Structure        }
+	Token::Word                 print
+	Token::Number               1
+	Token::Structure            ;
+};
+
+# PPI::Structure::Constructor (control)
+test_document q{
+	{ # c
+	} print 1;
+}, q{
+	Statement
+	    Structure::Constructor
+	        Token::Structure            {
+	        Token::Structure            }
+	    Token::Word                     print
+	    Token::Number                   1
+	    Token::Structure                ;
+};
+
+# PPI::Structure::Block (control)
+test_statement 'my @l = map {; "$_" => 1 } @x;', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         @l
+	    Token::Operator                       =
+	    Token::Word                           map
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement::Null
+	            Token::Structure                  ;
+	        Statement
+	            Token::Quote::Double              "$_"
+	            Token::Operator                       =>
+	            Token::Number                         1
+	        Token::Structure                  }
+	    Token::Symbol                         @x
+	    Token::Structure                      ;
+};
+
+# PPI::Structure::Constructor (control)
+test_statement 'my $h = {};', q{
+	Statement::Variable
+	    Token::Word                 my
+	    Token::Symbol                   $h
+	    Token::Operator                 =
+	    Structure::Constructor
+	        Token::Structure            {
+	        Token::Structure            }
+	    Token::Structure                ;
 };
