@@ -289,7 +289,8 @@ sub test_subs {
 
 SUB_NAMED_UNDERSCORE: {
 	# `_` after `sub` is the sub's name: perl -e 'sub _ { "x" } print _()'
-	# prints x.  Anywhere else a lone `_` is the stat filehandle.
+	# prints x.  As the operand of a filetest, stat or lstat a lone `_` is
+	# the stat filehandle.
 	test_document 'sub _ { "x" } print 1;', q{
 		Statement::Sub
 		    Token::Word                       sub

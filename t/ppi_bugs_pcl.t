@@ -9079,152 +9079,147 @@ test_statement 'my $r = \%h;', q{
 # filetest, stat and lstat (toke.c reads _ as a plain word; op.c's ck_ftst
 # gives the bareword _ its meaning there); elsewhere a bareword _ is the
 # string "_" (`my $v = _;`), or a call when a sub _ is declared.
-TODO: {
-	local $TODO =
-	  'PCL §73: _ where perl reads a name is lexed as the stat filehandle';
+# _ is a word
+test_document 'sub _ { "x" } print _(), "y";', q{
+	Statement::Sub
+	    Token::Word                       sub
+	    Token::Word                           _
+	    Structure::Block
+	        Token::Structure                  {
+	        Statement
+	            Token::Quote::Double              "x"
+	        Token::Structure                  }
+	Statement
+	    Token::Word                       print
+	    Token::Word                           _
+	    Structure::List
+	        Token::Structure                  (
+	        Token::Structure                  )
+	    Token::Operator                       ,
+	    Token::Quote::Double                  "y"
+	    Token::Structure                      ;
+};
 
-	# _ is a word
-	test_document 'sub _ { "x" } print _(), "y";', q{
-		Statement::Sub
-		    Token::Word                       sub
-		    Token::Word                           _
-		    Structure::Block
-		        Token::Structure                  {
-		        Statement
-		            Token::Quote::Double              "x"
-		        Token::Structure                  }
-		Statement
-		    Token::Word                       print
-		    Token::Word                           _
-		    Structure::List
-		        Token::Structure                  (
-		        Token::Structure                  )
-		    Token::Operator                       ,
-		    Token::Quote::Double                  "y"
-		    Token::Structure                      ;
-	};
+# _ is a word
+test_statement 'print _("text");', q{
+	Token::Word                   print
+	Token::Word                       _
+	Structure::List
+	    Token::Structure              (
+	    Statement::Expression
+	        Token::Quote::Double          "text"
+	    Token::Structure              )
+	Token::Structure                  ;
+};
 
-	# _ is a word
-	test_statement 'print _("text");', q{
-		Token::Word                   print
-		Token::Word                       _
-		Structure::List
-		    Token::Structure              (
-		    Statement::Expression
-		        Token::Quote::Double          "text"
-		    Token::Structure              )
-		Token::Structure                  ;
-	};
+# _ is a word
+test_statement 'print _ ("text");', q{
+	Token::Word                   print
+	Token::Word                       _
+	Structure::List
+	    Token::Structure              (
+	    Statement::Expression
+	        Token::Quote::Double          "text"
+	    Token::Structure              )
+	Token::Structure                  ;
+};
 
-	# _ is a word
-	test_statement 'print _ ("text");', q{
-		Token::Word                   print
-		Token::Word                       _
-		Structure::List
-		    Token::Structure              (
-		    Statement::Expression
-		        Token::Quote::Double          "text"
-		    Token::Structure              )
-		Token::Structure                  ;
-	};
+# _ is a word
+test_statement 'my %h = (_ => 1);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      %h
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    _
+	            Token::Operator                =>
+	            Token::Number                  1
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# _ is a word
-	test_statement 'my %h = (_ => 1);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      %h
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Word                    _
-		            Token::Operator                =>
-		            Token::Number                  1
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# _ is a word
+test_statement 'my $v = __PACKAGE__->_();', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 $v
+	    Token::Operator               =
+	    Token::Word                   __PACKAGE__
+	    Token::Operator               ->
+	    Token::Word                   _
+	    Structure::List
+	        Token::Structure          (
+	        Token::Structure          )
+	    Token::Structure              ;
+};
 
-	# _ is a word
-	test_statement 'my $v = __PACKAGE__->_();', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Symbol                 $v
-		    Token::Operator               =
-		    Token::Word                   __PACKAGE__
-		    Token::Operator               ->
-		    Token::Word                   _
-		    Structure::List
-		        Token::Structure          (
-		        Token::Structure          )
-		    Token::Structure              ;
-	};
+# _ is a word
+test_statement 'my $v = $o->_;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $v
+	    Token::Operator           =
+	    Token::Symbol             $o
+	    Token::Operator           ->
+	    Token::Word               _
+	    Token::Structure          ;
+};
 
-	# _ is a word
-	test_statement 'my $v = $o->_;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $v
-		    Token::Operator           =
-		    Token::Symbol             $o
-		    Token::Operator           ->
-		    Token::Word               _
-		    Token::Structure          ;
-	};
+# _ is a word
+test_statement 'my @l = sort _ @x;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @l
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Word               _
+	    Token::Symbol             @x
+	    Token::Structure          ;
+};
 
-	# _ is a word
-	test_statement 'my @l = sort _ @x;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @l
-		    Token::Operator           =
-		    Token::Word               sort
-		    Token::Word               _
-		    Token::Symbol             @x
-		    Token::Structure          ;
-	};
+# _ is a word
+test_statement 'my $v = $h{_};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $v
+	    Token::Operator                    =
+	    Token::Symbol                      $h
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    _
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
 
-	# _ is a word
-	test_statement 'my $v = $h{_};', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $v
-		    Token::Operator                    =
-		    Token::Symbol                      $h
-		    Structure::Subscript
-		        Token::Structure               {
-		        Statement::Expression
-		            Token::Word                    _
-		        Token::Structure               }
-		    Token::Structure                   ;
-	};
+# _ is a word
+test_statement 'my @v = @h{_, "a"};', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         @v
+	    Token::Operator                       =
+	    Token::Symbol                         @h
+	    Structure::Subscript
+	        Token::Structure                  {
+	        Statement::Expression
+	            Token::Word                       _
+	            Token::Operator                   ,
+	            Token::Quote::Double              "a"
+	        Token::Structure                  }
+	    Token::Structure                      ;
+};
 
-	# _ is a word
-	test_statement 'my @v = @h{_, "a"};', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         @v
-		    Token::Operator                       =
-		    Token::Symbol                         @h
-		    Structure::Subscript
-		        Token::Structure                  {
-		        Statement::Expression
-		            Token::Word                       _
-		            Token::Operator                   ,
-		            Token::Quote::Double              "a"
-		        Token::Structure                  }
-		    Token::Structure                      ;
-	};
-
-	# _ is a word
-	test_statement 'my $v = _;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $v
-		    Token::Operator           =
-		    Token::Word               _
-		    Token::Structure          ;
-	};
-}
+# _ is a word
+test_statement 'my $v = _;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $v
+	    Token::Operator           =
+	    Token::Word               _
+	    Token::Structure          ;
+};
 
 # The controls: the stat filehandle after a filetest, stacked filetests,
 # stat and lstat, with and without parens; sub _ names the sub; &_ is the
