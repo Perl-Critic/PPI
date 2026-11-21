@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 596 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 608 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -9338,4 +9338,145 @@ test_statement 'print &_();', q{
 	    Token::Structure      (
 	    Token::Structure      )
 	Token::Structure          ;
+};
+
+# §74 -- %^ where perl expects a term is ONE token: the punctuation hash %^
+# (the hash of $^), as %- and %+ are, or -- when a caret name's character
+# follows -- the hash of that caret variable, %^H and %^W as $^H and $^W:
+# `no strict; %^ = (a => 1); print keys %^;` prints a, and
+# `no strict; %^W = (w => 1); print keys %^W;` prints w.
+TODO: {
+	local $TODO = 'PCL §74: %^ where a term is expected is lexed as % and ^';
+
+	# Magic=%^
+	test_statement 'my $n = %^ ? 1 : 0;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Magic              %^
+		    Token::Operator           ?
+		    Token::Number             1
+		    Token::Operator           :
+		    Token::Number             0
+		    Token::Structure          ;
+	};
+
+	# Magic=%^
+	test_statement 'print %^;', q{
+		Token::Word       print
+		Token::Magic          %^
+		Token::Structure      ;
+	};
+
+	# Magic=%^
+	test_statement 'my @k = keys %^;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             @k
+		    Token::Operator           =
+		    Token::Word               keys
+		    Token::Magic              %^
+		    Token::Structure          ;
+	};
+
+	# Magic=%^
+	test_statement '%^ = (a => 1);', q{
+		Token::Magic               %^
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Word                a
+		        Token::Operator            =>
+		        Token::Number              1
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+
+	# Magic=%^
+	test_statement 'my $r = \%^;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $r
+		    Token::Operator           =
+		    Token::Cast               \
+		    Token::Magic              %^
+		    Token::Structure          ;
+	};
+
+	# Magic=%^
+	test_statement 'my @l = (%^);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @l
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Magic                   %^
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# Magic=%^W
+	test_statement 'print %^W;', q{
+		Token::Word       print
+		Token::Magic          %^W
+		Token::Structure      ;
+	};
+}
+
+# The controls: %^H was right; $^W and $^ are scalars; after a term the %
+# is the modulus.
+# Magic=%^H (control)
+test_statement 'my %x = %^H;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             %x
+	    Token::Operator           =
+	    Token::Magic              %^H
+	    Token::Structure          ;
+};
+
+# Magic=%^H (control)
+test_statement '%^H = ();', q{
+	Token::Magic          %^H
+	Token::Operator           =
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Structure          ;
+};
+
+# Magic=$^W (control)
+test_statement 'my $w = $^W;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $w
+	    Token::Operator           =
+	    Token::Magic              $^W
+	    Token::Structure          ;
+};
+
+# Magic=$^ (control)
+test_statement 'my $t = $^;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $t
+	    Token::Operator           =
+	    Token::Magic              $^
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = $x %2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $x
+	    Token::Operator           %
+	    Token::Number             2
+	    Token::Structure          ;
 };
