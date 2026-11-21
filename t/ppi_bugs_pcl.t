@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 577 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 596 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -9069,4 +9069,278 @@ test_statement 'my $r = \%h;', q{
 	    Token::Cast               \
 	    Token::Symbol             %h
 	    Token::Structure          ;
+};
+
+# §73 -- a lone _ is a WORD where perl reads a name: before a ( it calls
+# the sub named _ (`sub _ { "x" } print _(), "y\n";` prints xy -- the
+# gettext idiom), before a fat comma it is the string "_", after -> it is
+# a method's name, in a hash subscript {_} the key "_", and after sort the
+# comparison sub's.  It is the stat filehandle as the operand of a
+# filetest, stat and lstat (toke.c reads _ as a plain word; op.c's ck_ftst
+# gives the bareword _ its meaning there); elsewhere a bareword _ is the
+# string "_" (`my $v = _;`), or a call when a sub _ is declared.
+TODO: {
+	local $TODO =
+	  'PCL §73: _ where perl reads a name is lexed as the stat filehandle';
+
+	# _ is a word
+	test_document 'sub _ { "x" } print _(), "y";', q{
+		Statement::Sub
+		    Token::Word                       sub
+		    Token::Word                           _
+		    Structure::Block
+		        Token::Structure                  {
+		        Statement
+		            Token::Quote::Double              "x"
+		        Token::Structure                  }
+		Statement
+		    Token::Word                       print
+		    Token::Word                           _
+		    Structure::List
+		        Token::Structure                  (
+		        Token::Structure                  )
+		    Token::Operator                       ,
+		    Token::Quote::Double                  "y"
+		    Token::Structure                      ;
+	};
+
+	# _ is a word
+	test_statement 'print _("text");', q{
+		Token::Word                   print
+		Token::Word                       _
+		Structure::List
+		    Token::Structure              (
+		    Statement::Expression
+		        Token::Quote::Double          "text"
+		    Token::Structure              )
+		Token::Structure                  ;
+	};
+
+	# _ is a word
+	test_statement 'print _ ("text");', q{
+		Token::Word                   print
+		Token::Word                       _
+		Structure::List
+		    Token::Structure              (
+		    Statement::Expression
+		        Token::Quote::Double          "text"
+		    Token::Structure              )
+		Token::Structure                  ;
+	};
+
+	# _ is a word
+	test_statement 'my %h = (_ => 1);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      %h
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Word                    _
+		            Token::Operator                =>
+		            Token::Number                  1
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# _ is a word
+	test_statement 'my $v = __PACKAGE__->_();', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $v
+		    Token::Operator               =
+		    Token::Word                   __PACKAGE__
+		    Token::Operator               ->
+		    Token::Word                   _
+		    Structure::List
+		        Token::Structure          (
+		        Token::Structure          )
+		    Token::Structure              ;
+	};
+
+	# _ is a word
+	test_statement 'my $v = $o->_;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $v
+		    Token::Operator           =
+		    Token::Symbol             $o
+		    Token::Operator           ->
+		    Token::Word               _
+		    Token::Structure          ;
+	};
+
+	# _ is a word
+	test_statement 'my @l = sort _ @x;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             @l
+		    Token::Operator           =
+		    Token::Word               sort
+		    Token::Word               _
+		    Token::Symbol             @x
+		    Token::Structure          ;
+	};
+
+	# _ is a word
+	test_statement 'my $v = $h{_};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $v
+		    Token::Operator                    =
+		    Token::Symbol                      $h
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    _
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# _ is a word
+	test_statement 'my @v = @h{_, "a"};', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         @v
+		    Token::Operator                       =
+		    Token::Symbol                         @h
+		    Structure::Subscript
+		        Token::Structure                  {
+		        Statement::Expression
+		            Token::Word                       _
+		            Token::Operator                   ,
+		            Token::Quote::Double              "a"
+		        Token::Structure                  }
+		    Token::Structure                      ;
+	};
+
+	# _ is a word
+	test_statement 'my $v = _;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $v
+		    Token::Operator           =
+		    Token::Word               _
+		    Token::Structure          ;
+	};
+}
+
+# The controls: the stat filehandle after a filetest, stacked filetests,
+# stat and lstat, with and without parens; sub _ names the sub; &_ is the
+# code symbol.
+# Magic=_ (control)
+test_statement 'print -e _ ? 1 : 0;', q{
+	Token::Word       print
+	Token::Operator       -e
+	Token::Magic          _
+	Token::Operator       ?
+	Token::Number         1
+	Token::Operator       :
+	Token::Number         0
+	Token::Structure      ;
+};
+
+# Magic=_ (control)
+test_statement 'print 1 if -e _ && 1;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Operator       -e
+	Token::Magic          _
+	Token::Operator       &&
+	Token::Number         1
+	Token::Structure      ;
+};
+
+# Magic=_ (control)
+test_statement 'my @s = stat _;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               stat
+	    Token::Magic              _
+	    Token::Structure          ;
+};
+
+# Magic=_ (control)
+test_statement 'my @s = lstat(_);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @s
+	    Token::Operator                    =
+	    Token::Word                        lstat
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Magic                   _
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
+
+# Magic=_ (control)
+test_statement 'my $n = (stat _)[7];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $n
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Word                    stat
+	            Token::Magic                   _
+	        Token::Structure               )
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  7
+	        Token::Structure               ]
+	    Token::Structure                   ;
+};
+
+# Magic=_ (control)
+test_statement 'my $n = -s _ / 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Operator           -s
+	    Token::Magic              _
+	    Token::Operator           /
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# Magic=_ (control)
+test_statement 'print 1 if -f -w _;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Operator       -f
+	Token::Operator       -w
+	Token::Magic          _
+	Token::Structure      ;
+};
+
+# Word=_ (control)
+test_statement 'sub _ { 1 }', q{
+	Statement::Sub
+	    Token::Word                sub
+	    Token::Word                    _
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+};
+
+# Symbol=&_ (control)
+test_statement 'print &_();', q{
+	Token::Word           print
+	Token::Symbol             &_
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Structure          ;
 };
