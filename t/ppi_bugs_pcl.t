@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 516 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 552 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -8337,4 +8337,433 @@ test_statement 'my $h = {};', q{
 	        Token::Structure            {
 	        Token::Structure            }
 	    Token::Structure                ;
+};
+
+# §71 -- / after a BUILTIN that takes an operand starts a match (the builtin
+# half of §11): perl expects a term after print, sin, length, join, when,
+# while, until, for, ... (toke.c yyl_slash: scan_pat unless PL_expect is
+# XOPERATOR), so `$_ = "x"; print /x/, "\n";` prints 1, and
+# `sin / 25 ; # / ; die "x";` matches ` 25 ; # ` and then dies.  In the
+# filehandle slot of print $fh /x/ (whitespace before the /, none after)
+# the / starts the list too.  After a method name the / divides, also
+# when the method is called split or map.
+TODO: {
+	local $TODO =
+	  'PCL §71: / after a builtin that takes an operand is lexed as division';
+
+	# the match /x/
+	test_statement 'print /x/, 1;', q{
+		Token::Word           print
+		Token::Regexp::Match      /x/
+		Token::Operator           ,
+		Token::Number             1
+		Token::Structure          ;
+	};
+
+	# the match /x/
+	test_statement 'print/x/;', q{
+		Token::Word           print
+		Token::Regexp::Match      /x/
+		Token::Structure          ;
+	};
+
+	# the match /x/
+	test_statement 'print "m" when /x/;', q{
+		Token::Word           print
+		Token::Quote::Double      "m"
+		Token::Word               when
+		Token::Regexp::Match      /x/
+		Token::Structure          ;
+	};
+
+	# the match /x/g
+	test_statement '$n++ while /x/g;', q{
+		Token::Symbol         $n
+		Token::Operator           ++
+		Token::Word               while
+		Token::Regexp::Match      /x/g
+		Token::Structure          ;
+	};
+
+	# the match /x/
+	test_statement '$n++ until /x/;', q{
+		Token::Symbol         $n
+		Token::Operator           ++
+		Token::Word               until
+		Token::Regexp::Match      /x/
+		Token::Structure          ;
+	};
+
+	# the match /(\w)/g
+	test_statement 'push @r, $_ for /(\w)/g;', q{
+		Token::Word           push
+		Token::Symbol             @r
+		Token::Operator           ,
+		Token::Magic              $_
+		Token::Word               for
+		Token::Regexp::Match      /(\w)/g
+		Token::Structure          ;
+	};
+
+	# the match /;/
+	test_statement 'my @r = (sin /;/, 9);', q{
+		Statement::Variable
+		    Token::Word                       my
+		    Token::Symbol                         @r
+		    Token::Operator                       =
+		    Structure::List
+		        Token::Structure                  (
+		        Statement::Expression
+		            Token::Word                       sin
+		            Token::Regexp::Match              /;/
+		            Token::Operator                   ,
+		            Token::Number                     9
+		        Token::Structure                  )
+		    Token::Structure                      ;
+	};
+
+	# the match / 25 ; # /
+	test_document 'sin / 25 ; # / ; die "x";', q{
+		Statement
+		    Token::Word               sin
+		    Token::Regexp::Match          / 25 ; # /
+		    Token::Structure              ;
+		Statement
+		    Token::Word               die
+		    Token::Quote::Double          "x"
+		    Token::Structure              ;
+	};
+
+	# the match /b/
+	test_statement 'my $n = length /b/;', q{
+		Statement::Variable
+		    Token::Word               my
+		    Token::Symbol                 $n
+		    Token::Operator               =
+		    Token::Word                   length
+		    Token::Regexp::Match          /b/
+		    Token::Structure              ;
+	};
+
+	# the match /A/i
+	test_statement 'print lc /A/i;', q{
+		Token::Word           print
+		Token::Word               lc
+		Token::Regexp::Match      /A/i
+		Token::Structure          ;
+	};
+
+	# the match /,/
+	test_statement 'print join /,/, @a;', q{
+		Token::Word           print
+		Token::Word               join
+		Token::Regexp::Match      /,/
+		Token::Operator           ,
+		Token::Symbol             @a
+		Token::Structure          ;
+	};
+
+	# the match /=/
+	test_statement 'print /=/ ? 1 : 0;', q{
+		Token::Word           print
+		Token::Regexp::Match      /=/
+		Token::Operator           ?
+		Token::Number             1
+		Token::Operator           :
+		Token::Number             0
+		Token::Structure          ;
+	};
+
+	# the match //
+	test_statement 'print // ? 1 : 0;', q{
+		Token::Word           print
+		Token::Regexp::Match      //
+		Token::Operator           ?
+		Token::Number             1
+		Token::Operator           :
+		Token::Number             0
+		Token::Structure          ;
+	};
+
+	# the match /x/
+	test_statement 'print CORE::print /x/;', q{
+		Token::Word           print
+		Token::Word               CORE::print
+		Token::Regexp::Match      /x/
+		Token::Structure          ;
+	};
+
+	# the match /x/
+	test_statement 'print $fh /x/, 1;', q{
+		Token::Word           print
+		Token::Symbol             $fh
+		Token::Regexp::Match      /x/
+		Token::Operator           ,
+		Token::Number             1
+		Token::Structure          ;
+	};
+
+	# sin / 25 ; # / ; die: the ; and the # are pattern text
+	test_document q{
+		sin / 25 ; # / ; die "x";
+		print 1;
+	}, q{
+		Statement
+		    Token::Word               sin
+		    Token::Regexp::Match          / 25 ; # /
+		    Token::Structure              ;
+		Statement
+		    Token::Word               die
+		    Token::Quote::Double          "x"
+		    Token::Structure              ;
+		Statement
+		    Token::Word               print
+		    Token::Number                 1
+		    Token::Structure              ;
+	};
+
+	# a method's value divided
+	test_statement 'my $n = P->new->split / 3;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Word               P
+		    Token::Operator           ->
+		    Token::Word               new
+		    Token::Operator           ->
+		    Token::Word               split
+		    Token::Operator           /
+		    Token::Number             3
+		    Token::Structure          ;
+	};
+
+	# a method's value divided
+	test_statement 'my $n = $o->map / 2;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Symbol             $o
+		    Token::Operator           ->
+		    Token::Word               map
+		    Token::Operator           /
+		    Token::Number             2
+		    Token::Structure          ;
+	};
+}
+
+# The controls: a / after a builtin that takes no operand, after a method
+# name, a variable, a subscript or print $fh with a space after the / is a
+# division; a // after a builtin whose operand may be left out (shift, pop,
+# undef, pos: toke.c UNIDOR, XTERMORDORDOR) is the defined-or; split, grep,
+# map, return and the if / unless modifiers were right.
+# Operator=/ (control)
+test_statement 'my $t = time / 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $t
+	    Token::Operator           =
+	    Token::Word               time
+	    Token::Operator           /
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# Operator=/ (control)
+test_statement 'my $n = wantarray / 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Word               wantarray
+	    Token::Operator           /
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# Operator=/ (control)
+test_statement 'my $n = $o->print / 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $o
+	    Token::Operator           ->
+	    Token::Word               print
+	    Token::Operator           /
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# Operator=/ (control)
+test_statement 'my $n = $h{a} / 2;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $n
+	    Token::Operator                    =
+	    Token::Symbol                      $h
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Operator                    /
+	    Token::Number                      2
+	    Token::Structure                   ;
+};
+
+# Operator=/ (control)
+test_statement 'print $fh / 2;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Operator       /
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Operator=/= (control)
+test_statement '$x /= 2;', q{
+	Token::Symbol     $x
+	Token::Operator       /=
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Operator=// (control)
+test_statement 'my $x = shift // 7;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Word               shift
+	    Token::Operator           //
+	    Token::Number             7
+	    Token::Structure          ;
+};
+
+# Operator=// (control)
+test_statement 'my $x = pop // 5;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Word               pop
+	    Token::Operator           //
+	    Token::Number             5
+	    Token::Structure          ;
+};
+
+# Operator=// (control)
+test_statement 'my $x = undef // 1;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Word               undef
+	    Token::Operator           //
+	    Token::Number             1
+	    Token::Structure          ;
+};
+
+# Operator=// (control)
+test_statement 'my $p = pos // 0;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $p
+	    Token::Operator           =
+	    Token::Word               pos
+	    Token::Operator           //
+	    Token::Number             0
+	    Token::Structure          ;
+};
+
+# Operator=// (control)
+test_statement 'my $x = CORE::shift // 2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $x
+	    Token::Operator           =
+	    Token::Word               CORE::shift
+	    Token::Operator           //
+	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# Regexp::Match=// (control)
+test_statement 'my @c = split //, $s;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @c
+	    Token::Operator               =
+	    Token::Word                   split
+	    Token::Regexp::Match          //
+	    Token::Operator               ,
+	    Token::Symbol                 $s
+	    Token::Structure              ;
+};
+
+# Regexp::Match=/,/ (control)
+test_statement 'my @c = split /,/, $s;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @c
+	    Token::Operator               =
+	    Token::Word                   split
+	    Token::Regexp::Match          /,/
+	    Token::Operator               ,
+	    Token::Symbol                 $s
+	    Token::Structure              ;
+};
+
+# Regexp::Match=/x/ (control)
+test_statement 'my @g = grep /x/, @a;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @g
+	    Token::Operator               =
+	    Token::Word                   grep
+	    Token::Regexp::Match          /x/
+	    Token::Operator               ,
+	    Token::Symbol                 @a
+	    Token::Structure              ;
+};
+
+# Regexp::Match=/(x)/ (control)
+test_statement 'my @m = map /(x)/, @a;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @m
+	    Token::Operator               =
+	    Token::Word                   map
+	    Token::Regexp::Match          /(x)/
+	    Token::Operator               ,
+	    Token::Symbol                 @a
+	    Token::Structure              ;
+};
+
+# Regexp::Match=/x/ (control)
+test_statement 'return /x/;', q{
+	Statement::Break
+	    Token::Word               return
+	    Token::Regexp::Match          /x/
+	    Token::Structure              ;
+};
+
+# Regexp::Match=/x/ (control)
+test_statement 'print 1 if /x/;', q{
+	Token::Word           print
+	Token::Number             1
+	Token::Word               if
+	Token::Regexp::Match      /x/
+	Token::Structure          ;
+};
+
+# Regexp::Match=/x/ (control)
+test_statement 'print 1 unless /x/;', q{
+	Token::Word           print
+	Token::Number             1
+	Token::Word               unless
+	Token::Regexp::Match      /x/
+	Token::Structure          ;
 };
