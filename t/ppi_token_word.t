@@ -522,7 +522,6 @@ UNDERSCORE: {
 		Structure => ";",
 	];
 
-	$TODO = 'a lone _ outside filetests and stat is lexed as Magic';
 	significant_tokens_are 'sub _ { "x" } print _(), "y";' => [
 		Word            => "sub",
 		Word            => "_",
@@ -628,7 +627,6 @@ UNDERSCORE: {
 		Number    => 1,
 		Structure => ";",
 	];
-	undef $TODO;
 }
 
 

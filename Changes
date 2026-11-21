@@ -3,6 +3,8 @@ Revision history for Perl extension PPI
 {{$NEXT}}
 	- fix misparse of v1 as a version string before => and as a hash
 	  subscript, as in ( v1 => 1 ) and $h{v1} (GH#482)
+	- fix misparse of a lone _ as the stat filehandle outside filetests,
+	  stat and lstat ( _ => 1, $h{_}, sub _ and _("text") )
 
 1.296   2026-12-19 17:53:15Z
 	- fix misparse of - after a module version as a subtraction, as in

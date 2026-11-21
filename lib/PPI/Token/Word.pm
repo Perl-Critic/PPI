@@ -177,9 +177,9 @@ sub __TOKENIZER__on_char {
 		$t->{line_cursor}++;
 		$t->{class} = $t->{token}->set_class( 'Label' );
 
-	# If not a label, '_' on its own is the magic filehandle
+	# If not a label, '_' on its own is a word or the stat filehandle
 	} elsif ( $word eq '_' ) {
-		$t->{class} = $t->{token}->set_class( 'Magic' );
+		$t->{class} = $t->{token}->set_class( __underscore_class($t) );
 
 	}
 
@@ -313,7 +313,7 @@ sub __TOKENIZER__commit {
 				$token_class = 'Word';
 			}
 		} elsif ( $word eq '_' ) {
-			$token_class = 'Magic';
+			$token_class = __underscore_class($t);
 		} else {
 			$token_class = 'Word';
 			$t->{in_include} = 1
@@ -347,6 +347,22 @@ sub __current_token_is_attribute {
 			or $tokens[0]->isa('PPI::Token::Attribute')
 		)
 	);
+}
+
+# Make a lone _ Magic only as the operand of a filetest, stat or lstat
+# (-e _, -f -w _, stat _, lstat(_)), because only there does perl take the
+# bareword as the stat filehandle (op.c, ck_ftst).  Everywhere else it is a
+# word: a sub or method name, or the string "_" in _ => 1 and $h{_}.
+sub __underscore_class {
+	my ($t) = @_;
+	my ( $prev, $prevprev ) = $t->_previous_significant_tokens(2);
+	$prev = $prevprev    #
+	  if $prev and $prev->isa('PPI::Token::Structure') and $prev eq '(';
+	return 'Word' if not $prev;
+	return 'Magic'
+	  if $prev->isa('PPI::Token::Operator') && $prev =~ /^-[a-zA-Z]\z/
+	  or $prev->isa('PPI::Token::Word') && $prev =~ /^(?:CORE::)?l?stat\z/;
+	return 'Word';
 }
 
 1;

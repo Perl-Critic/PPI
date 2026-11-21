@@ -1,6 +1,6 @@
 PPI::Document
   PPI::Statement
-    PPI::Token::Magic  	'_'
+    PPI::Token::Word  	'_'
     PPI::Token::Operator  	'+'
     PPI::Token::Comment  	'#8r\tt`-['
     PPI::Token::Whitespace  	'\n'

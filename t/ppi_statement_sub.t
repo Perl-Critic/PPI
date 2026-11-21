@@ -221,7 +221,6 @@ KEYWORDS_AS_SUB_NAMES: {
 }
 
 SUB_NAMED_UNDERSCORE: {
-	$TODO = 'the _ naming a sub is lexed as the stat filehandle';
 	test_statement "sub _ {}" => [
 		"PPI::Statement::Sub"   => "sub _ {}",
 		"PPI::Token::Word"      => "sub",
@@ -236,7 +235,6 @@ SUB_NAMED_UNDERSCORE: {
 		"PPI::Token::Word"      => "_",
 		"PPI::Token::Structure" => ";",
 	];
-	undef $TODO;
 }
 
 sub prepare_sub_test {
