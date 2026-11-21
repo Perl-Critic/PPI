@@ -8779,152 +8779,147 @@ test_statement 'my $n = 2 * x / 2;', q{
 # takes a term too: \%12 is a reference to that hash, \*1 to the glob *1,
 # \<STDIN> to a readline's value.  The name ends at its last digit (%12x 2
 # is %12 x 2), as perl's scan_ident reads a digit run.
-TODO: {
-	local $TODO = 'PCL §72: % and a digit run where a term is expected, and *1'
-	  . ' or <STDIN> after a \, are lexed as operators';
+# Symbol=%12
+test_statement '%12 = (a => 1);', q{
+	Token::Symbol              %12
+	Token::Operator                =
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Word                a
+	        Token::Operator            =>
+	        Token::Number              1
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
-	# Symbol=%12
-	test_statement '%12 = (a => 1);', q{
-		Token::Symbol              %12
-		Token::Operator                =
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Word                a
-		        Token::Operator            =>
-		        Token::Number              1
-		    Token::Structure           )
-		Token::Structure               ;
-	};
+# Symbol=%12
+test_statement 'print keys %12;', q{
+	Token::Word       print
+	Token::Word           keys
+	Token::Symbol         %12
+	Token::Structure      ;
+};
 
-	# Symbol=%12
-	test_statement 'print keys %12;', q{
-		Token::Word       print
-		Token::Word           keys
-		Token::Symbol         %12
-		Token::Structure      ;
-	};
+# Symbol=%12
+test_statement 'print %12;', q{
+	Token::Word       print
+	Token::Symbol         %12
+	Token::Structure      ;
+};
 
-	# Symbol=%12
-	test_statement 'print %12;', q{
-		Token::Word       print
-		Token::Symbol         %12
-		Token::Structure      ;
-	};
+# Symbol=%12
+test_statement 'my $n = %12 ? 1 : 0;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             %12
+	    Token::Operator           ?
+	    Token::Number             1
+	    Token::Operator           :
+	    Token::Number             0
+	    Token::Structure          ;
+};
 
-	# Symbol=%12
-	test_statement 'my $n = %12 ? 1 : 0;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $n
-		    Token::Operator           =
-		    Token::Symbol             %12
-		    Token::Operator           ?
-		    Token::Number             1
-		    Token::Operator           :
-		    Token::Number             0
-		    Token::Structure          ;
-	};
+# Symbol=%12
+test_statement 'my @l = (%12);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  %12
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# Symbol=%12
-	test_statement 'my @l = (%12);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  %12
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# Symbol=%12
+test_statement 'my $n = scalar(%12);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $n
+	    Token::Operator                    =
+	    Token::Word                        scalar
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  %12
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# Symbol=%12
-	test_statement 'my $n = scalar(%12);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      $n
-		    Token::Operator                    =
-		    Token::Word                        scalar
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  %12
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
+# Symbol=%12
+test_statement 'f(%12);', q{
+	Token::Word                f
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Symbol              %12
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
-	# Symbol=%12
-	test_statement 'f(%12);', q{
-		Token::Word                f
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Symbol              %12
-		    Token::Structure           )
-		Token::Structure               ;
-	};
+# Symbol=%12
+test_statement 'my $r = \%12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $r
+	    Token::Operator           =
+	    Token::Cast               \
+	    Token::Symbol             %12
+	    Token::Structure          ;
+};
 
-	# Symbol=%12
-	test_statement 'my $r = \%12;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $r
-		    Token::Operator           =
-		    Token::Cast               \
-		    Token::Symbol             %12
-		    Token::Structure          ;
-	};
+# Symbol=%0
+test_statement '%0 = ();', q{
+	Token::Symbol         %0
+	Token::Operator           =
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Structure          ;
+};
 
-	# Symbol=%0
-	test_statement '%0 = ();', q{
-		Token::Symbol         %0
-		Token::Operator           =
-		Structure::List
-		    Token::Structure      (
-		    Token::Structure      )
-		Token::Structure          ;
-	};
+# Symbol=*1
+test_statement 'my $r = \*1;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $r
+	    Token::Operator           =
+	    Token::Cast               \
+	    Token::Symbol             *1
+	    Token::Structure          ;
+};
 
-	# Symbol=*1
-	test_statement 'my $r = \*1;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $r
-		    Token::Operator           =
-		    Token::Cast               \
-		    Token::Symbol             *1
-		    Token::Structure          ;
-	};
+# QuoteLike::Readline=<STDIN>
+test_statement 'my $r = \<STDIN>;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       $r
+	    Token::Operator                     =
+	    Token::Cast                         \
+	    Token::QuoteLike::Readline          <STDIN>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<STDIN>
-	test_statement 'my $r = \<STDIN>;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       $r
-		    Token::Operator                     =
-		    Token::Cast                         \
-		    Token::QuoteLike::Readline          <STDIN>
-		    Token::Structure                    ;
-	};
-
-	# Symbol=%12
-	test_statement 'my @l = (%12x 2);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Symbol                  %12
-		            Token::Operator                x
-		            Token::Number                  2
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+# Symbol=%12
+test_statement 'my @l = (%12x 2);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  %12
+	            Token::Operator                x
+	            Token::Number                  2
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # The controls: after a term (a number, a variable, a subscript, a postfix
 # ++), after a builtin that takes no operand and after a user's word -- a
