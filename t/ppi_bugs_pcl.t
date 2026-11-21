@@ -9345,87 +9345,83 @@ test_statement 'print &_();', q{
 # follows -- the hash of that caret variable, %^H and %^W as $^H and $^W:
 # `no strict; %^ = (a => 1); print keys %^;` prints a, and
 # `no strict; %^W = (w => 1); print keys %^W;` prints w.
-TODO: {
-	local $TODO = 'PCL §74: %^ where a term is expected is lexed as % and ^';
+# Magic=%^
+test_statement 'my $n = %^ ? 1 : 0;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Magic              %^
+	    Token::Operator           ?
+	    Token::Number             1
+	    Token::Operator           :
+	    Token::Number             0
+	    Token::Structure          ;
+};
 
-	# Magic=%^
-	test_statement 'my $n = %^ ? 1 : 0;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $n
-		    Token::Operator           =
-		    Token::Magic              %^
-		    Token::Operator           ?
-		    Token::Number             1
-		    Token::Operator           :
-		    Token::Number             0
-		    Token::Structure          ;
-	};
+# Magic=%^
+test_statement 'print %^;', q{
+	Token::Word       print
+	Token::Magic          %^
+	Token::Structure      ;
+};
 
-	# Magic=%^
-	test_statement 'print %^;', q{
-		Token::Word       print
-		Token::Magic          %^
-		Token::Structure      ;
-	};
+# Magic=%^
+test_statement 'my @k = keys %^;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @k
+	    Token::Operator           =
+	    Token::Word               keys
+	    Token::Magic              %^
+	    Token::Structure          ;
+};
 
-	# Magic=%^
-	test_statement 'my @k = keys %^;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @k
-		    Token::Operator           =
-		    Token::Word               keys
-		    Token::Magic              %^
-		    Token::Structure          ;
-	};
+# Magic=%^
+test_statement '%^ = (a => 1);', q{
+	Token::Magic               %^
+	Token::Operator                =
+	Structure::List
+	    Token::Structure           (
+	    Statement::Expression
+	        Token::Word                a
+	        Token::Operator            =>
+	        Token::Number              1
+	    Token::Structure           )
+	Token::Structure               ;
+};
 
-	# Magic=%^
-	test_statement '%^ = (a => 1);', q{
-		Token::Magic               %^
-		Token::Operator                =
-		Structure::List
-		    Token::Structure           (
-		    Statement::Expression
-		        Token::Word                a
-		        Token::Operator            =>
-		        Token::Number              1
-		    Token::Structure           )
-		Token::Structure               ;
-	};
+# Magic=%^
+test_statement 'my $r = \%^;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $r
+	    Token::Operator           =
+	    Token::Cast               \
+	    Token::Magic              %^
+	    Token::Structure          ;
+};
 
-	# Magic=%^
-	test_statement 'my $r = \%^;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $r
-		    Token::Operator           =
-		    Token::Cast               \
-		    Token::Magic              %^
-		    Token::Structure          ;
-	};
+# Magic=%^
+test_statement 'my @l = (%^);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Magic                   %^
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
-	# Magic=%^
-	test_statement 'my @l = (%^);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Magic                   %^
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-
-	# Magic=%^W
-	test_statement 'print %^W;', q{
-		Token::Word       print
-		Token::Magic          %^W
-		Token::Structure      ;
-	};
-}
+# Magic=%^W
+test_statement 'print %^W;', q{
+	Token::Word       print
+	Token::Magic          %^W
+	Token::Structure      ;
+};
 
 # The controls: %^H was right; $^W and $^ are scalars; after a term the %
 # is the modulus.
