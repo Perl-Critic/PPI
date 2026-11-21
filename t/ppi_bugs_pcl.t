@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 553 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 577 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -8768,5 +8768,310 @@ test_statement 'my $n = 2 * x / 2;', q{
 	    Token::Word               x
 	    Token::Operator           /
 	    Token::Number             2
+	    Token::Structure          ;
+};
+
+# §72 -- % and a digit run where perl expects a term names a HASH: perl
+# reads %12 as the hash named 12 as it reads @12 as the array (toke.c:
+# under XTERM a % starts scan_ident, and a digit run is an identifier), so
+# `no strict; %12 = (a => 1); print keys %12;` prints a.  After a term, and
+# after a word that may be a user's constant, it is the modulus.  A cast
+# takes a term too: \%12 is a reference to that hash, \*1 to the glob *1,
+# \<STDIN> to a readline's value.  The name ends at its last digit (%12x 2
+# is %12 x 2), as perl's scan_ident reads a digit run.
+TODO: {
+	local $TODO = 'PCL §72: % and a digit run where a term is expected, and *1'
+	  . ' or <STDIN> after a \, are lexed as operators';
+
+	# Symbol=%12
+	test_statement '%12 = (a => 1);', q{
+		Token::Symbol              %12
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Word                a
+		        Token::Operator            =>
+		        Token::Number              1
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+
+	# Symbol=%12
+	test_statement 'print keys %12;', q{
+		Token::Word       print
+		Token::Word           keys
+		Token::Symbol         %12
+		Token::Structure      ;
+	};
+
+	# Symbol=%12
+	test_statement 'print %12;', q{
+		Token::Word       print
+		Token::Symbol         %12
+		Token::Structure      ;
+	};
+
+	# Symbol=%12
+	test_statement 'my $n = %12 ? 1 : 0;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $n
+		    Token::Operator           =
+		    Token::Symbol             %12
+		    Token::Operator           ?
+		    Token::Number             1
+		    Token::Operator           :
+		    Token::Number             0
+		    Token::Structure          ;
+	};
+
+	# Symbol=%12
+	test_statement 'my @l = (%12);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @l
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  %12
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# Symbol=%12
+	test_statement 'my $n = scalar(%12);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $n
+		    Token::Operator                    =
+		    Token::Word                        scalar
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  %12
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+
+	# Symbol=%12
+	test_statement 'f(%12);', q{
+		Token::Word                f
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Symbol              %12
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+
+	# Symbol=%12
+	test_statement 'my $r = \%12;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $r
+		    Token::Operator           =
+		    Token::Cast               \
+		    Token::Symbol             %12
+		    Token::Structure          ;
+	};
+
+	# Symbol=%0
+	test_statement '%0 = ();', q{
+		Token::Symbol         %0
+		Token::Operator           =
+		Structure::List
+		    Token::Structure      (
+		    Token::Structure      )
+		Token::Structure          ;
+	};
+
+	# Symbol=*1
+	test_statement 'my $r = \*1;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $r
+		    Token::Operator           =
+		    Token::Cast               \
+		    Token::Symbol             *1
+		    Token::Structure          ;
+	};
+
+	# QuoteLike::Readline=<STDIN>
+	test_statement 'my $r = \<STDIN>;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       $r
+		    Token::Operator                     =
+		    Token::Cast                         \
+		    Token::QuoteLike::Readline          <STDIN>
+		    Token::Structure                    ;
+	};
+
+	# Symbol=%12
+	test_statement 'my @l = (%12x 2);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @l
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Symbol                  %12
+		            Token::Operator                x
+		            Token::Number                  2
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+}
+
+# The controls: after a term (a number, a variable, a subscript, a postfix
+# ++), after a builtin that takes no operand and after a user's word -- a
+# constant for all PPI knows -- % before a digit is the modulus, also in
+# print $fh %12 (perl: a digit cannot start the list's first term there);
+# @12 and $#a were right; %{12} is a cast.
+# Operator=% (control)
+test_statement 'my $n = 7%12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Number             7
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = $x %12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $x
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = $x % 12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $x
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = $h{a}%12;', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $n
+	    Token::Operator                    =
+	    Token::Symbol                      $h
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Operator                    %
+	    Token::Number                      12
+	    Token::Structure                   ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = $i++%12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Symbol             $i
+	    Token::Operator           ++
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = time %12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Word               time
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'my $n = K %12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $n
+	    Token::Operator           =
+	    Token::Word               K
+	    Token::Operator           %
+	    Token::Number             12
+	    Token::Structure          ;
+};
+
+# Operator=% (control)
+test_statement 'print $fh %12;', q{
+	Token::Word       print
+	Token::Symbol         $fh
+	Token::Operator       %
+	Token::Number         12
+	Token::Structure      ;
+};
+
+# Magic=@12 (control)
+test_statement 'my @a = @12;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @a
+	    Token::Operator           =
+	    Token::Magic              @12
+	    Token::Structure          ;
+};
+
+# ArrayIndex=$#a (control)
+test_statement 'my $n = $#a;', q{
+	Statement::Variable
+	    Token::Word            my
+	    Token::Symbol              $n
+	    Token::Operator            =
+	    Token::ArrayIndex          $#a
+	    Token::Structure           ;
+};
+
+# Cast=% (control)
+test_statement 'my %h = %{12};', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  %h
+	    Token::Operator                =
+	    Token::Cast                    %
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              12
+	        Token::Structure           }
+	    Token::Structure               ;
+};
+
+# Symbol=%h (control)
+test_statement 'my $r = \%h;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $r
+	    Token::Operator           =
+	    Token::Cast               \
+	    Token::Symbol             %h
 	    Token::Structure          ;
 };
