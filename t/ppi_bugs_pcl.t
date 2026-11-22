@@ -9482,56 +9482,51 @@ test_statement 'my $n = $x %2;', q{
 # operator and 2 (`no strict; @1 = (5); print @1x 2;` prints 11), and
 # `@12x3` is @12 x 3 -- the array twin of §72's %12x.  PPI reads the word
 # characters after the digits into one Magic token, @1x.
-TODO: {
-	local $TODO = 'PCL §75: a digit-named array followed by word characters is'
-	  . ' lexed as one token';
+# Magic=@1
+test_statement 'print @1x 2;', q{
+	Token::Word       print
+	Token::Magic          @1
+	Token::Operator       x
+	Token::Number         2
+	Token::Structure      ;
+};
 
-	# Magic=@1
-	test_statement 'print @1x 2;', q{
-		Token::Word       print
-		Token::Magic          @1
-		Token::Operator       x
-		Token::Number         2
-		Token::Structure      ;
-	};
+# Magic=@12
+test_statement 'print @12x3;', q{
+	Token::Word       print
+	Token::Magic          @12
+	Token::Operator       x
+	Token::Number         3
+	Token::Structure      ;
+};
 
-	# Magic=@12
-	test_statement 'print @12x3;', q{
-		Token::Word       print
-		Token::Magic          @12
-		Token::Operator       x
-		Token::Number         3
-		Token::Structure      ;
-	};
+# Magic=@1
+test_statement 'my $c = @1x2;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             $c
+	    Token::Operator           =
+	    Token::Magic              @1
+	    Token::Operator           x
+	    Token::Number             2
+	    Token::Structure          ;
+};
 
-	# Magic=@1
-	test_statement 'my $c = @1x2;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             $c
-		    Token::Operator           =
-		    Token::Magic              @1
-		    Token::Operator           x
-		    Token::Number             2
-		    Token::Structure          ;
-	};
-
-	# Magic=@0
-	test_statement 'my @l = (@0x 2);', q{
-		Statement::Variable
-		    Token::Word                    my
-		    Token::Symbol                      @l
-		    Token::Operator                    =
-		    Structure::List
-		        Token::Structure               (
-		        Statement::Expression
-		            Token::Magic                   @0
-		            Token::Operator                x
-		            Token::Number                  2
-		        Token::Structure               )
-		    Token::Structure                   ;
-	};
-}
+# Magic=@0
+test_statement 'my @l = (@0x 2);', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Structure::List
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Magic                   @0
+	            Token::Operator                x
+	            Token::Number                  2
+	        Token::Structure               )
+	    Token::Structure                   ;
+};
 
 # The controls: a spaced x, a name that starts with a letter or _, a long
 # digit run, a braced name, a capture variable and a digit run before a dot
