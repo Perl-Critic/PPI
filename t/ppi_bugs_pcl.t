@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 608 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 620 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -9475,4 +9475,142 @@ test_statement 'my $n = $x %2;', q{
 	    Token::Operator           %
 	    Token::Number             2
 	    Token::Structure          ;
+};
+
+# §75 -- a digit-named array ends at its last digit: perl's scan_ident reads
+# a digit run as the whole name, so `@1x 2` is the array @1, the repetition
+# operator and 2 (`no strict; @1 = (5); print @1x 2;` prints 11), and
+# `@12x3` is @12 x 3 -- the array twin of §72's %12x.  PPI reads the word
+# characters after the digits into one Magic token, @1x.
+TODO: {
+	local $TODO = 'PCL §75: a digit-named array followed by word characters is'
+	  . ' lexed as one token';
+
+	# Magic=@1
+	test_statement 'print @1x 2;', q{
+		Token::Word       print
+		Token::Magic          @1
+		Token::Operator       x
+		Token::Number         2
+		Token::Structure      ;
+	};
+
+	# Magic=@12
+	test_statement 'print @12x3;', q{
+		Token::Word       print
+		Token::Magic          @12
+		Token::Operator       x
+		Token::Number         3
+		Token::Structure      ;
+	};
+
+	# Magic=@1
+	test_statement 'my $c = @1x2;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $c
+		    Token::Operator           =
+		    Token::Magic              @1
+		    Token::Operator           x
+		    Token::Number             2
+		    Token::Structure          ;
+	};
+
+	# Magic=@0
+	test_statement 'my @l = (@0x 2);', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      @l
+		    Token::Operator                    =
+		    Structure::List
+		        Token::Structure               (
+		        Statement::Expression
+		            Token::Magic                   @0
+		            Token::Operator                x
+		            Token::Number                  2
+		        Token::Structure               )
+		    Token::Structure                   ;
+	};
+}
+
+# The controls: a spaced x, a name that starts with a letter or _, a long
+# digit run, a braced name, a capture variable and a digit run before a dot
+# were right.
+# Magic=@1 (control)
+test_statement 'print @1 x 2;', q{
+	Token::Word       print
+	Token::Magic          @1
+	Token::Operator       x
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Symbol=@a1x (control)
+test_statement 'print @a1x;', q{
+	Token::Word       print
+	Token::Symbol         @a1x
+	Token::Structure      ;
+};
+
+# Symbol=@_x (control)
+test_statement 'print @_x;', q{
+	Token::Word       print
+	Token::Symbol         @_x
+	Token::Structure      ;
+};
+
+# Magic=@119797 (control)
+test_statement 'print @119797;', q{
+	Token::Word       print
+	Token::Magic          @119797
+	Token::Structure      ;
+};
+
+# Operator=x (control)
+test_statement 'print @{1}x 2;', q{
+	Token::Word            print
+	Token::Cast                @
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Number          1
+	    Token::Structure       }
+	Token::Operator            x
+	Token::Number              2
+	Token::Structure           ;
+};
+
+# Magic=$1 (control)
+test_statement 'print $1x 2;', q{
+	Token::Word       print
+	Token::Magic          $1
+	Token::Operator       x
+	Token::Number         2
+	Token::Structure      ;
+};
+
+# Magic=@1 (control)
+test_statement 'print @1.5;', q{
+	Token::Word       print
+	Token::Magic          @1
+	Token::Operator       .
+	Token::Number         5
+	Token::Structure      ;
+};
+
+# Magic=@12 (control)
+test_statement 'my @l = @12[0, 1];', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      @l
+	    Token::Operator                    =
+	    Token::Magic                       @12
+	    Structure::Subscript
+	        Token::Structure               [
+	        Statement::Expression
+	            Token::Number                  0
+	            Token::Operator                ,
+	            Token::Number                  1
+	        Token::Structure               ]
+	    Token::Structure                   ;
 };
