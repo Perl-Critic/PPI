@@ -9615,76 +9615,71 @@ test_statement 'my @l = @12[0, 1];', q{
 # PL_expect = XTERM), so a <...> there is a glob: `use List::Util <max
 # sum>;` imports max and sum, as qw<max sum> does.  PPI reads the < as a
 # less-than after a word it cannot know.
-TODO: {
-	local $TODO =
-	  'PCL §76: a <...> word list after use Module is lexed as a less-than';
+# QuoteLike::Readline=<a b>
+test_statement 'use Mod <a b>;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<a b>
-	test_statement 'use Mod <a b>;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=<a b>
+test_statement 'use Mod<a b>;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<a b>
-	test_statement 'use Mod<a b>;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=<a b>
+test_statement 'no Mod <a b>;', q{
+	Statement::Include
+	    Token::Word                     no
+	    Token::Word                         Mod
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<a b>
-	test_statement 'no Mod <a b>;', q{
-		Statement::Include
-		    Token::Word                     no
-		    Token::Word                         Mod
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=<a b>
+test_statement 'use Mod::Sub <a b>;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod::Sub
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<a b>
-	test_statement 'use Mod::Sub <a b>;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod::Sub
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=<a b>
+test_statement 'use Mod 1.2 <a b>;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod
+	    Token::Number::Float                1.2
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<a b>
-	test_statement 'use Mod 1.2 <a b>;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod
-		    Token::Number::Float                1.2
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=<./x ./y>
+test_statement 'use lib <./x ./y>;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         lib
+	    Token::QuoteLike::Readline          <./x ./y>
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=<./x ./y>
-	test_statement 'use lib <./x ./y>;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         lib
-		    Token::QuoteLike::Readline          <./x ./y>
-		    Token::Structure                    ;
-	};
-
-	# QuoteLike::Readline=<a b>
-	test_document 'L: use Mod <a b>;', q{
-		Statement::Compound
-		    Token::Label                    L:
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod
-		    Token::QuoteLike::Readline          <a b>
-		    Token::Structure                    ;
-	};
-}
+# QuoteLike::Readline=<a b>
+test_document 'L: use Mod <a b>;', q{
+	Statement::Compound
+	    Token::Label                    L:
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod
+	    Token::QuoteLike::Readline          <a b>
+	    Token::Structure                    ;
+};
 
 # The controls: a version alone, the statement after the use, a qw() list
 # and a list in parentheses were right, and the feature list written as a
@@ -9751,35 +9746,31 @@ test_statement 'my $n = 1 <2;', q{
 {
 	my @warned;
 	local $SIG{__WARN__} = sub { push @warned, @_ };
-  TODO: {
-		local $TODO =
-		  'PCL §76: a <...> word list after use Module is lexed as a less-than';
-		test_document 'use feature <say try>; try { 1 } catch ($e) { 2 }', q{
-			Statement::Include
-			    Token::Word                     use
-			    Token::Word                         feature
-			    Token::QuoteLike::Readline          <say try>
-			    Token::Structure                    ;
-			Statement::Compound
-			    Token::Word                     try
-			    Structure::Block
-			        Token::Structure                {
-			        Statement
-			            Token::Number                   1
-			        Token::Structure                }
-			    Token::Word                         catch
-			    Structure::List
-			        Token::Structure                (
-			        Statement::Expression
-			            Token::Symbol                   $e
-			        Token::Structure                )
-			    Structure::Block
-			        Token::Structure                {
-			        Statement
-			            Token::Number                   2
-			        Token::Structure                }
-		};
-	}
+	test_document 'use feature <say try>; try { 1 } catch ($e) { 2 }', q{
+		Statement::Include
+		    Token::Word                     use
+		    Token::Word                         feature
+		    Token::QuoteLike::Readline          <say try>
+		    Token::Structure                    ;
+		Statement::Compound
+		    Token::Word                     try
+		    Structure::Block
+		        Token::Structure                {
+		        Statement
+		            Token::Number                   1
+		        Token::Structure                }
+		    Token::Word                         catch
+		    Structure::List
+		        Token::Structure                (
+		        Statement::Expression
+		            Token::Symbol                   $e
+		        Token::Structure                )
+		    Structure::Block
+		        Token::Structure                {
+		        Statement
+		            Token::Number                   2
+		        Token::Structure                }
+	};
 	is_deeply \@warned, [],
 	  'use feature <say try>; try { 1 } catch ($e) { 2 }: no warning (control)';
 }

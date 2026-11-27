@@ -302,7 +302,8 @@ sub __TOKENIZER__on_char {
 		# $#foo < $bar
 		return 'Operator' if $prev and $prev->isa('PPI::Token::Symbol');
 		return 'Operator' if $prev and $prev->isa('PPI::Token::Magic');
-		return 'Operator' if $prev and $prev->isa('PPI::Token::Number');
+		return 'Operator' if $prev and $prev->isa('PPI::Token::Number')
+		  and !$t->_term_expected;   # use Mod 1.2 <a b>: the import list
 		return 'Operator' if $prev and $prev->isa('PPI::Token::ArrayIndex');
 
 		# If it is <<... it's a here-doc instead
