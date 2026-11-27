@@ -9782,170 +9782,165 @@ test_statement 'my $n = 1 <2;', q{
 # $s.  PPI took a < with whitespace after it for a less-than everywhere
 # but after ( ; = , and while -- after [ { => return a binary operator ?
 # and after the block of map, grep or sort.
-TODO: {
-	local $TODO = 'PCL §77: a spaced <...> where a term is expected is lexed as'
-	  . ' a less-than';
+# QuoteLike::Readline=< 4 5 >
+test_statement 'my @r = ([< 4 5 >], [< 6 7 >]);', q{
+	Statement::Variable
+	    Token::Word                                     my
+	    Token::Symbol                                       @r
+	    Token::Operator                                     =
+	    Structure::List
+	        Token::Structure                                (
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                                [
+	                Statement
+	                    Token::QuoteLike::Readline                      < 4 5 >
+	                Token::Structure                                ]
+	            Token::Operator                                 ,
+	            Structure::Constructor
+	                Token::Structure                                [
+	                Statement
+	                    Token::QuoteLike::Readline                      < 6 7 >
+	                Token::Structure                                ]
+	        Token::Structure                                )
+	    Token::Structure                                    ;
+};
 
-	# QuoteLike::Readline=< 4 5 >
-	test_statement 'my @r = ([< 4 5 >], [< 6 7 >]);', q{
-		Statement::Variable
-		    Token::Word                                     my
-		    Token::Symbol                                       @r
-		    Token::Operator                                     =
-		    Structure::List
-		        Token::Structure                                (
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                                [
-		                Statement
-		                    Token::QuoteLike::Readline                      < 4 5 >
-		                Token::Structure                                ]
-		            Token::Operator                                 ,
-		            Structure::Constructor
-		                Token::Structure                                [
-		                Statement
-		                    Token::QuoteLike::Readline                      < 6 7 >
-		                Token::Structure                                ]
-		        Token::Structure                                )
-		    Token::Structure                                    ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'my $h = { < a b > };', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               $h
+	    Token::Operator                             =
+	    Structure::Constructor
+	        Token::Structure                        {
+	        Statement
+	            Token::QuoteLike::Readline              < a b >
+	        Token::Structure                        }
+	    Token::Structure                            ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'my $h = { < a b > };', q{
-		Statement::Variable
-		    Token::Word                             my
-		    Token::Symbol                               $h
-		    Token::Operator                             =
-		    Structure::Constructor
-		        Token::Structure                        {
-		        Statement
-		            Token::QuoteLike::Readline              < a b >
-		        Token::Structure                        }
-		    Token::Structure                            ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'my %h = (k => < a b >);', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               %h
+	    Token::Operator                             =
+	    Structure::List
+	        Token::Structure                        (
+	        Statement::Expression
+	            Token::Word                             k
+	            Token::Operator                         =>
+	            Token::QuoteLike::Readline              < a b >
+	        Token::Structure                        )
+	    Token::Structure                            ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'my %h = (k => < a b >);', q{
-		Statement::Variable
-		    Token::Word                             my
-		    Token::Symbol                               %h
-		    Token::Operator                             =
-		    Structure::List
-		        Token::Structure                        (
-		        Statement::Expression
-		            Token::Word                             k
-		            Token::Operator                         =>
-		            Token::QuoteLike::Readline              < a b >
-		        Token::Structure                        )
-		    Token::Structure                            ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'return < a b >;', q{
+	Statement::Break
+	    Token::Word                     return
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'return < a b >;', q{
-		Statement::Break
-		    Token::Word                     return
-		    Token::QuoteLike::Readline          < a b >
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=< ./g-*.t >
+test_statement 'my @a = sort < ./g-*.t >;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @a
+	    Token::Operator                     =
+	    Token::Word                         sort
+	    Token::QuoteLike::Readline          < ./g-*.t >
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=< ./g-*.t >
-	test_statement 'my @a = sort < ./g-*.t >;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       @a
-		    Token::Operator                     =
-		    Token::Word                         sort
-		    Token::QuoteLike::Readline          < ./g-*.t >
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'my $c = $x ? < a b > : < c >;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       $c
+	    Token::Operator                     =
+	    Token::Symbol                       $x
+	    Token::Operator                     ?
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Operator                     :
+	    Token::QuoteLike::Readline          < c >
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'my $c = $x ? < a b > : < c >;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       $c
-		    Token::Operator                     =
-		    Token::Symbol                       $x
-		    Token::Operator                     ?
-		    Token::QuoteLike::Readline          < a b >
-		    Token::Operator                     :
-		    Token::QuoteLike::Readline          < c >
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=< a >
+test_statement 'my @a = ($x . < a >);', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               @a
+	    Token::Operator                             =
+	    Structure::List
+	        Token::Structure                        (
+	        Statement::Expression
+	            Token::Symbol                           $x
+	            Token::Operator                         .
+	            Token::QuoteLike::Readline              < a >
+	        Token::Structure                        )
+	    Token::Structure                            ;
+};
 
-	# QuoteLike::Readline=< a >
-	test_statement 'my @a = ($x . < a >);', q{
-		Statement::Variable
-		    Token::Word                             my
-		    Token::Symbol                               @a
-		    Token::Operator                             =
-		    Structure::List
-		        Token::Structure                        (
-		        Statement::Expression
-		            Token::Symbol                           $x
-		            Token::Operator                         .
-		            Token::QuoteLike::Readline              < a >
-		        Token::Structure                        )
-		    Token::Structure                            ;
-	};
+# QuoteLike::Readline=< $s >
+test_statement 'my @w = [ < $s > ];', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               @w
+	    Token::Operator                             =
+	    Structure::Constructor
+	        Token::Structure                        [
+	        Statement
+	            Token::QuoteLike::Readline              < $s >
+	        Token::Structure                        ]
+	    Token::Structure                            ;
+};
 
-	# QuoteLike::Readline=< $s >
-	test_statement 'my @w = [ < $s > ];', q{
-		Statement::Variable
-		    Token::Word                             my
-		    Token::Symbol                               @w
-		    Token::Operator                             =
-		    Structure::Constructor
-		        Token::Structure                        [
-		        Statement
-		            Token::QuoteLike::Readline              < $s >
-		        Token::Structure                        ]
-		    Token::Structure                            ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'use Mod < a b >;', q{
+	Statement::Include
+	    Token::Word                     use
+	    Token::Word                         Mod
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'use Mod < a b >;', q{
-		Statement::Include
-		    Token::Word                     use
-		    Token::Word                         Mod
-		    Token::QuoteLike::Readline          < a b >
-		    Token::Structure                    ;
-	};
+# QuoteLike::Readline=< a b >
+test_statement 'my %h = map { $_ => 1 } < a b >;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       %h
+	    Token::Operator                     =
+	    Token::Word                         map
+	    Structure::Block
+	        Token::Structure                {
+	        Statement
+	            Token::Magic                    $_
+	            Token::Operator                     =>
+	            Token::Number                       1
+	        Token::Structure                }
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Structure                    ;
+};
 
-	# QuoteLike::Readline=< a b >
-	test_statement 'my %h = map { $_ => 1 } < a b >;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       %h
-		    Token::Operator                     =
-		    Token::Word                         map
-		    Structure::Block
-		        Token::Structure                {
-		        Statement
-		            Token::Magic                    $_
-		            Token::Operator                     =>
-		            Token::Number                       1
-		        Token::Structure                }
-		    Token::QuoteLike::Readline          < a b >
-		    Token::Structure                    ;
-	};
-
-	# QuoteLike::Readline=< a b >
-	test_statement 'my @g = grep { 1 } < a b >;', q{
-		Statement::Variable
-		    Token::Word                     my
-		    Token::Symbol                       @g
-		    Token::Operator                     =
-		    Token::Word                         grep
-		    Structure::Block
-		        Token::Structure                {
-		        Statement
-		            Token::Number                   1
-		        Token::Structure                }
-		    Token::QuoteLike::Readline          < a b >
-		    Token::Structure                    ;
-	};
-}
+# QuoteLike::Readline=< a b >
+test_statement 'my @g = grep { 1 } < a b >;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @g
+	    Token::Operator                     =
+	    Token::Word                         grep
+	    Structure::Block
+	        Token::Structure                {
+	        Statement
+	            Token::Number                   1
+	        Token::Structure                }
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Structure                    ;
+};
 
 # The controls: the unspaced glob, the spaced one after ( and =, a here-doc
 # in the same slot, and the less-thans after a subscript, an element, a
