@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 634 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 657 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -9774,3 +9774,396 @@ test_statement 'my $n = 1 <2;', q{
 	is_deeply \@warned, [],
 	  'use feature <say try>; try { 1 } catch ($e) { 2 }: no warning (control)';
 }
+
+# §77 -- where perl expects a term, a <...> is a readline or a glob whatever
+# its first character is (toke.c yyl_leftpointy: scan_inputsymbol reads to
+# the >), so a spaced word list is a glob too: `my @r = ([< 4 5 >], [< 6
+# 7 >]); print "@{$r[1]}"` prints 6 7, and `< $s >` globs the words of
+# $s.  PPI took a < with whitespace after it for a less-than everywhere
+# but after ( ; = , and while -- after [ { => return a binary operator ?
+# and after the block of map, grep or sort.
+TODO: {
+	local $TODO = 'PCL §77: a spaced <...> where a term is expected is lexed as'
+	  . ' a less-than';
+
+	# QuoteLike::Readline=< 4 5 >
+	test_statement 'my @r = ([< 4 5 >], [< 6 7 >]);', q{
+		Statement::Variable
+		    Token::Word                                     my
+		    Token::Symbol                                       @r
+		    Token::Operator                                     =
+		    Structure::List
+		        Token::Structure                                (
+		        Statement
+		            Structure::Constructor
+		                Token::Structure                                [
+		                Statement
+		                    Token::QuoteLike::Readline                      < 4 5 >
+		                Token::Structure                                ]
+		            Token::Operator                                 ,
+		            Structure::Constructor
+		                Token::Structure                                [
+		                Statement
+		                    Token::QuoteLike::Readline                      < 6 7 >
+		                Token::Structure                                ]
+		        Token::Structure                                )
+		    Token::Structure                                    ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'my $h = { < a b > };', q{
+		Statement::Variable
+		    Token::Word                             my
+		    Token::Symbol                               $h
+		    Token::Operator                             =
+		    Structure::Constructor
+		        Token::Structure                        {
+		        Statement
+		            Token::QuoteLike::Readline              < a b >
+		        Token::Structure                        }
+		    Token::Structure                            ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'my %h = (k => < a b >);', q{
+		Statement::Variable
+		    Token::Word                             my
+		    Token::Symbol                               %h
+		    Token::Operator                             =
+		    Structure::List
+		        Token::Structure                        (
+		        Statement::Expression
+		            Token::Word                             k
+		            Token::Operator                         =>
+		            Token::QuoteLike::Readline              < a b >
+		        Token::Structure                        )
+		    Token::Structure                            ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'return < a b >;', q{
+		Statement::Break
+		    Token::Word                     return
+		    Token::QuoteLike::Readline          < a b >
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=< ./g-*.t >
+	test_statement 'my @a = sort < ./g-*.t >;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @a
+		    Token::Operator                     =
+		    Token::Word                         sort
+		    Token::QuoteLike::Readline          < ./g-*.t >
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'my $c = $x ? < a b > : < c >;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       $c
+		    Token::Operator                     =
+		    Token::Symbol                       $x
+		    Token::Operator                     ?
+		    Token::QuoteLike::Readline          < a b >
+		    Token::Operator                     :
+		    Token::QuoteLike::Readline          < c >
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=< a >
+	test_statement 'my @a = ($x . < a >);', q{
+		Statement::Variable
+		    Token::Word                             my
+		    Token::Symbol                               @a
+		    Token::Operator                             =
+		    Structure::List
+		        Token::Structure                        (
+		        Statement::Expression
+		            Token::Symbol                           $x
+		            Token::Operator                         .
+		            Token::QuoteLike::Readline              < a >
+		        Token::Structure                        )
+		    Token::Structure                            ;
+	};
+
+	# QuoteLike::Readline=< $s >
+	test_statement 'my @w = [ < $s > ];', q{
+		Statement::Variable
+		    Token::Word                             my
+		    Token::Symbol                               @w
+		    Token::Operator                             =
+		    Structure::Constructor
+		        Token::Structure                        [
+		        Statement
+		            Token::QuoteLike::Readline              < $s >
+		        Token::Structure                        ]
+		    Token::Structure                            ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'use Mod < a b >;', q{
+		Statement::Include
+		    Token::Word                     use
+		    Token::Word                         Mod
+		    Token::QuoteLike::Readline          < a b >
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'my %h = map { $_ => 1 } < a b >;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       %h
+		    Token::Operator                     =
+		    Token::Word                         map
+		    Structure::Block
+		        Token::Structure                {
+		        Statement
+		            Token::Magic                    $_
+		            Token::Operator                     =>
+		            Token::Number                       1
+		        Token::Structure                }
+		    Token::QuoteLike::Readline          < a b >
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=< a b >
+	test_statement 'my @g = grep { 1 } < a b >;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @g
+		    Token::Operator                     =
+		    Token::Word                         grep
+		    Structure::Block
+		        Token::Structure                {
+		        Statement
+		            Token::Number                   1
+		        Token::Structure                }
+		    Token::QuoteLike::Readline          < a b >
+		    Token::Structure                    ;
+	};
+}
+
+# The controls: the unspaced glob, the spaced one after ( and =, a here-doc
+# in the same slot, and the less-thans after a subscript, an element, a
+# call, an array, a number, a method name, a builtin that takes no operand
+# and a dereference block were right.
+# QuoteLike::Readline=<4 5> (control)
+test_statement 'my $r = [<4 5>];', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               $r
+	    Token::Operator                             =
+	    Structure::Constructor
+	        Token::Structure                        [
+	        Statement
+	            Token::QuoteLike::Readline              <4 5>
+	        Token::Structure                        ]
+	    Token::Structure                            ;
+};
+
+# QuoteLike::Readline=< 4 5 > (control)
+test_statement 'my @r = (< 4 5 >);', q{
+	Statement::Variable
+	    Token::Word                             my
+	    Token::Symbol                               @r
+	    Token::Operator                             =
+	    Structure::List
+	        Token::Structure                        (
+	        Statement::Expression
+	            Token::QuoteLike::Readline              < 4 5 >
+	        Token::Structure                        )
+	    Token::Structure                            ;
+};
+
+# QuoteLike::Readline=< a b > (control)
+test_statement 'my @a = < a b >;', q{
+	Statement::Variable
+	    Token::Word                     my
+	    Token::Symbol                       @a
+	    Token::Operator                     =
+	    Token::QuoteLike::Readline          < a b >
+	    Token::Structure                    ;
+};
+
+# HereDoc=<<"E" (control)
+test_document q{
+	my @a = ([<<"E", 1]);
+	x
+	E
+}, q{
+	Statement::Variable
+	    Token::Word                          my
+	    Token::Symbol                            @a
+	    Token::Operator                          =
+	    Structure::List
+	        Token::Structure                     (
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                     [
+	                Statement
+	                    Token::HereDoc                       <<"E"
+	                    Token::Operator                      ,
+	                    Token::Number                        1
+	                Token::Structure                     ]
+	        Token::Structure                     )
+	    Token::Structure                         ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if $h{a} < 2 and 2 > $h{a};', q{
+	Token::Word                print
+	Token::Number                  1
+	Token::Word                    if
+	Token::Symbol                  $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Operator                <
+	Token::Number                  2
+	Token::Operator                and
+	Token::Number                  2
+	Token::Operator                >
+	Token::Symbol                  $h
+	Structure::Subscript
+	    Token::Structure           {
+	    Statement::Expression
+	        Token::Word                a
+	    Token::Structure           }
+	Token::Structure               ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if $a[$i] < $b and $b > 1;', q{
+	Token::Word                print
+	Token::Number                  1
+	Token::Word                    if
+	Token::Symbol                  $a
+	Structure::Subscript
+	    Token::Structure           [
+	    Statement::Expression
+	        Token::Symbol              $i
+	    Token::Structure           ]
+	Token::Operator                <
+	Token::Symbol                  $b
+	Token::Operator                and
+	Token::Symbol                  $b
+	Token::Operator                >
+	Token::Number                  1
+	Token::Structure               ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if f() < 3 and 3 > f();', q{
+	Token::Word           print
+	Token::Number             1
+	Token::Word               if
+	Token::Word               f
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Operator           <
+	Token::Number             3
+	Token::Operator           and
+	Token::Number             3
+	Token::Operator           >
+	Token::Word               f
+	Structure::List
+	    Token::Structure      (
+	    Token::Structure      )
+	Token::Structure          ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if @a < 3 and 3 > @a;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Symbol         @a
+	Token::Operator       <
+	Token::Number         3
+	Token::Operator       and
+	Token::Number         3
+	Token::Operator       >
+	Token::Symbol         @a
+	Token::Structure      ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if 1 < $x and $x > 1;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Number         1
+	Token::Operator       <
+	Token::Symbol         $x
+	Token::Operator       and
+	Token::Symbol         $x
+	Token::Operator       >
+	Token::Number         1
+	Token::Structure      ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if $o->size < 3 and 3 > 1;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Symbol         $o
+	Token::Operator       ->
+	Token::Word           size
+	Token::Operator       <
+	Token::Number         3
+	Token::Operator       and
+	Token::Number         3
+	Token::Operator       >
+	Token::Number         1
+	Token::Structure      ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if time < 2**40 and 1 > 0;', q{
+	Token::Word       print
+	Token::Number         1
+	Token::Word           if
+	Token::Word           time
+	Token::Operator       <
+	Token::Number         2
+	Token::Operator       **
+	Token::Number         40
+	Token::Operator       and
+	Token::Number         1
+	Token::Operator       >
+	Token::Number         0
+	Token::Structure      ;
+};
+
+# Operator=< (control)
+test_statement 'print 1 if @{$r} < 3 and @{$r} > 1;', q{
+	Token::Word            print
+	Token::Number              1
+	Token::Word                if
+	Token::Cast                @
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $r
+	    Token::Structure       }
+	Token::Operator            <
+	Token::Number              3
+	Token::Operator            and
+	Token::Cast                @
+	Structure::Block
+	    Token::Structure       {
+	    Statement
+	        Token::Symbol          $r
+	    Token::Structure       }
+	Token::Operator            >
+	Token::Number              1
+	Token::Structure           ;
+};
