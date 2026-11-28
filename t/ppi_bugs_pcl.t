@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 695 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 701 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -10904,4 +10904,77 @@ test_statement 'my @s = sort $by x3();', q{
 	        Token::Structure          (
 	        Token::Structure          )
 	    Token::Structure              ;
+};
+
+# §80, the readline -- in the same slot a < glued to an identifier starts the
+# list too (toke.c, case '$': < before an identifier start is XTERM there), so
+# `print $fh <DATA>` copies the DATA lines to $fh and `sort $by <FH>` sorts
+# the lines of FH.  PPI read the < after the scalar as a less-than.
+TODO: {
+	local $TODO = 'PCL §80: a readline after the slot\'s scalar is a less-than';
+
+	# QuoteLike::Readline=<FH>
+	test_statement 'my @s = sort $by <FH>;', q{
+		Statement::Variable
+		    Token::Word                     my
+		    Token::Symbol                       @s
+		    Token::Operator                     =
+		    Token::Word                         sort
+		    Token::Symbol                       $by
+		    Token::QuoteLike::Readline          <FH>
+		    Token::Structure                    ;
+	};
+
+	# QuoteLike::Readline=<DATA>
+	test_statement 'print $fh <DATA>;', q{
+		Token::Word                 print
+		Token::Symbol                   $fh
+		Token::QuoteLike::Readline      <DATA>
+		Token::Structure                ;
+	};
+
+	# QuoteLike::Readline=<STDIN>
+	test_statement 'printf $fh <STDIN>;', q{
+		Token::Word                 printf
+		Token::Symbol                   $fh
+		Token::QuoteLike::Readline      <STDIN>
+		Token::Structure                ;
+	};
+}
+
+# The controls: a spaced < and a < before a number or a variable stay the
+# less-than (perl: `print $fh <$in>` is a syntax error, `$x <4` compares).
+# Operator=< (control)
+test_statement 'my @s = sort $x < 4;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Symbol             $x
+	    Token::Operator           <
+	    Token::Number             4
+	    Token::Structure          ;
+};
+
+# Operator=< (control)
+test_statement 'my @s = sort $x <4;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Symbol             $x
+	    Token::Operator           <
+	    Token::Number             4
+	    Token::Structure          ;
+};
+
+# Operator=< (control)
+test_statement 'print $x < $y;', q{
+	Token::Word       print
+	Token::Symbol         $x
+	Token::Operator       <
+	Token::Symbol         $y
+	Token::Structure      ;
 };
