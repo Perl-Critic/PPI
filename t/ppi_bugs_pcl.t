@@ -10626,60 +10626,55 @@ test_statement 'return { a => 2 };', q{
 # method x { 7 } } print C->new->x` prints 7.  PPI read the x as the
 # repetition operator after a word and the y and s as a transliteration and
 # a substitution, which swallowed the method body.
-TODO: {
-	local $TODO = 'PCL §79: a method named like an operator or a quote-like'
-	  . ' operator is not its name';
-
-	# method x / y / s / q { ... }: four methods, by those names
-	test_document q{
-		use feature "class";
-		class C { method x { 1 } method y { 2 } method s { 3 } method q { 4 } }
-	}, q{
-		Statement::Include
-		    Token::Word                        use
-		    Token::Word                            feature
-		    Token::Quote::Double                   "class"
-		    Token::Structure                       ;
-		Statement::Package
-		    Token::Word                        class
-		    Token::Word                            C
-		    Structure::Block
-		        Token::Structure                   {
-		        Statement::Sub
-		            Token::Word                        method
-		            Token::Word                            x
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      1
-		                Token::Structure                   }
-		        Statement::Sub
-		            Token::Word                        method
-		            Token::Word                            y
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      2
-		                Token::Structure                   }
-		        Statement::Sub
-		            Token::Word                        method
-		            Token::Word                            s
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      3
-		                Token::Structure                   }
-		        Statement::Sub
-		            Token::Word                        method
-		            Token::Word                            q
-		            Structure::Block
-		                Token::Structure                   {
-		                Statement
-		                    Token::Number                      4
-		                Token::Structure                   }
-		        Token::Structure                   }
-	};
-}
+# method x / y / s / q { ... }: four methods, by those names
+test_document q{
+	use feature "class";
+	class C { method x { 1 } method y { 2 } method s { 3 } method q { 4 } }
+}, q{
+	Statement::Include
+	    Token::Word                        use
+	    Token::Word                            feature
+	    Token::Quote::Double                   "class"
+	    Token::Structure                       ;
+	Statement::Package
+	    Token::Word                        class
+	    Token::Word                            C
+	    Structure::Block
+	        Token::Structure                   {
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            x
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      1
+	                Token::Structure                   }
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            y
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      2
+	                Token::Structure                   }
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            s
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      3
+	                Token::Structure                   }
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            q
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      4
+	                Token::Structure                   }
+	        Token::Structure                   }
+};
 
 # The controls: a method named like a plain word, and sub x / sub y outside
 # a class, were right.
