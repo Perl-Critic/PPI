@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 657 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 680 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -10161,4 +10161,465 @@ test_statement 'print 1 if @{$r} < 3 and @{$r} > 1;', q{
 	Token::Operator            >
 	Token::Number              1
 	Token::Structure           ;
+};
+
+# §78 -- after an operator, a \ or a named unary operator such as defined
+# and ref, perl expects a term, and a { there is always an anonymous hash
+# (toke.c yyl_leftcurly: under XTERM the { is HASHBRACK, whatever follows
+# it): `my @l = (3, 4); print "no" if not { map { $_ => 1 } @l }->{5}`
+# prints no.  PPI made the { a block after every operator but the few its
+# table names (= || && // ? : , => +), and after these words.
+TODO: {
+	local $TODO = 'PCL §78: an anonymous hash after an operator or a named'
+	  . ' unary operator is lexed as a block';
+
+	# the { is an anonymous hash
+	test_statement 'print 1 if not { a => 1 }->{b};', q{
+		Token::Word                print
+		Token::Number                  1
+		Token::Word                    if
+		Token::Operator                not
+		Structure::Constructor
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                a
+		        Token::Operator            =>
+		        Token::Number              1
+		    Token::Structure           }
+		Token::Operator                ->
+		Structure::Subscript
+		    Token::Structure           {
+		    Statement::Expression
+		        Token::Word                b
+		    Token::Structure           }
+		Token::Structure               ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = !{ a => 1 }->{b};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Operator                    !
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  1
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    b
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = -{ a => 2 }->{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Operator                    -
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  2
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = ~{ a => 2 }->{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Operator                    ~
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  2
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = \{ a => 2 };', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Cast                        \
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  2
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = defined { a => 2 }->{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Word                        defined
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  2
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = ref { a => 2 };', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Word                        ref
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  2
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = 1 and { a => 1 }->{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Number                      1
+		    Token::Operator                    and
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  1
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = $x . { a => 1 }->{a};', q{
+		Statement::Variable
+		    Token::Word                    my
+		    Token::Symbol                      $y
+		    Token::Operator                    =
+		    Token::Symbol                      $x
+		    Token::Operator                    .
+		    Structure::Constructor
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		            Token::Operator                =>
+		            Token::Number                  1
+		        Token::Structure               }
+		    Token::Operator                    ->
+		    Structure::Subscript
+		        Token::Structure               {
+		        Statement::Expression
+		            Token::Word                    a
+		        Token::Structure               }
+		    Token::Structure                   ;
+	};
+
+	# the { is an anonymous hash
+	test_statement 'my $y = not { map { $_ => 1 } @l }->{4};', q{
+		Statement::Variable
+		    Token::Word                          my
+		    Token::Symbol                            $y
+		    Token::Operator                          =
+		    Token::Operator                          not
+		    Structure::Constructor
+		        Token::Structure                     {
+		        Statement
+		            Token::Word                          map
+		            Structure::Block
+		                Token::Structure                     {
+		                Statement
+		                    Token::Magic                         $_
+		                    Token::Operator                          =>
+		                    Token::Number                            1
+		                Token::Structure                     }
+		            Token::Symbol                        @l
+		        Token::Structure                     }
+		    Token::Operator                          ->
+		    Structure::Subscript
+		        Token::Structure                     {
+		        Statement::Expression
+		            Token::Number                        4
+		        Token::Structure                     }
+		    Token::Structure                         ;
+	};
+}
+
+# The controls: after do, sub, eval, map, grep and sort, after the ) of a
+# condition, at a statement's start and after a dereferencing sigil the {
+# opens a block; after + = and return it was already a hash.
+# the first { is a Structure::Block (control)
+test_statement 'my $x = not do { 1 };', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $x
+	    Token::Operator                =
+	    Token::Operator                not
+	    Token::Word                    do
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              1
+	        Token::Structure           }
+	    Token::Structure               ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my $y = !sub { 0 }->();', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $y
+	    Token::Operator                =
+	    Token::Operator                !
+	    Token::Word                    sub
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              0
+	        Token::Structure           }
+	    Token::Operator                ->
+	    Structure::List
+	        Token::Structure           (
+	        Token::Structure           )
+	    Token::Structure               ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my $y = !eval { 0 };', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $y
+	    Token::Operator                =
+	    Token::Operator                !
+	    Token::Word                    eval
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Number              0
+	        Token::Structure           }
+	    Token::Structure               ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my @m = map { $_ * 2 } @l;', q{
+	Statement::Variable
+	    Token::Word                  my
+	    Token::Symbol                    @m
+	    Token::Operator                  =
+	    Token::Word                      map
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Magic                 $_
+	            Token::Operator                  *
+	            Token::Number                    2
+	        Token::Structure             }
+	    Token::Symbol                    @l
+	    Token::Structure                 ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my @g = grep { $_ } @l;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @g
+	    Token::Operator               =
+	    Token::Word                   grep
+	    Structure::Block
+	        Token::Structure          {
+	        Statement
+	            Token::Magic              $_
+	        Token::Structure          }
+	    Token::Symbol                 @l
+	    Token::Structure              ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my @s = sort { $b <=> $a } @l;', q{
+	Statement::Variable
+	    Token::Word                  my
+	    Token::Symbol                    @s
+	    Token::Operator                  =
+	    Token::Word                      sort
+	    Structure::Block
+	        Token::Structure             {
+	        Statement
+	            Token::Symbol                $b
+	            Token::Operator                  <=>
+	            Token::Symbol                    $a
+	        Token::Structure             }
+	    Token::Symbol                    @l
+	    Token::Structure                 ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'if ($x) { 1 }', q{
+	Statement::Compound
+	    Token::Word                    if
+	    Structure::Condition
+	        Token::Structure               (
+	        Statement::Expression
+	            Token::Symbol                  $x
+	        Token::Structure               )
+	    Structure::Block
+	        Token::Structure               {
+	        Statement
+	            Token::Number                  1
+	        Token::Structure               }
+};
+
+# the first { is a Structure::Block (control)
+test_document '1; { print 1 }', q{
+	Statement
+	    Token::Number              1
+	    Token::Structure               ;
+	Statement::Compound
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Word                print
+	            Token::Number                  1
+	        Token::Structure           }
+};
+
+# the first { is a Structure::Block (control)
+test_statement 'my $n = 1 + @{$r};', q{
+	Statement::Variable
+	    Token::Word                my
+	    Token::Symbol                  $n
+	    Token::Operator                =
+	    Token::Number                  1
+	    Token::Operator                +
+	    Token::Cast                    @
+	    Structure::Block
+	        Token::Structure           {
+	        Statement
+	            Token::Symbol              $r
+	        Token::Structure           }
+	    Token::Structure               ;
+};
+
+# the first { is a Structure::Block (control)
+test_statement '*{"x"} = sub { 1 };', q{
+	Token::Cast                   *
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Quote::Double          "x"
+	    Token::Structure              }
+	Token::Operator                   =
+	Token::Word                       sub
+	Structure::Block
+	    Token::Structure              {
+	    Statement
+	        Token::Number                 1
+	    Token::Structure              }
+	Token::Structure                  ;
+};
+
+# the first { is a Structure::Constructor (control)
+test_statement 'my $y = +{ a => 2 }->{a};', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $y
+	    Token::Operator                    =
+	    Token::Operator                    +
+	    Structure::Constructor
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	            Token::Operator                =>
+	            Token::Number                  2
+	        Token::Structure               }
+	    Token::Operator                    ->
+	    Structure::Subscript
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
+
+# the first { is a Structure::Constructor (control)
+test_statement 'my $y = { a => 2 };', q{
+	Statement::Variable
+	    Token::Word                    my
+	    Token::Symbol                      $y
+	    Token::Operator                    =
+	    Structure::Constructor
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	            Token::Operator                =>
+	            Token::Number                  2
+	        Token::Structure               }
+	    Token::Structure                   ;
+};
+
+# the first { is a Structure::Constructor (control)
+test_statement 'return { a => 2 };', q{
+	Statement::Break
+	    Token::Word                    return
+	    Structure::Constructor
+	        Token::Structure               {
+	        Statement::Expression
+	            Token::Word                    a
+	            Token::Operator                =>
+	            Token::Number                  2
+	        Token::Structure               }
+	    Token::Structure                   ;
 };
