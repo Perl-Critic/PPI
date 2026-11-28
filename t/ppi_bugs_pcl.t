@@ -10728,75 +10728,71 @@ test_document q{
 # `my $by = sub { $b <=> $a }; print join ",", sort $by -1, 0` prints
 # 0,-1 and `sort $by .5, .2` sorts 0.5 and 0.2.  PPI applied the
 # rule after print, printf, say, exec and system, not after sort.
-TODO: {
-	local $TODO = 'PCL §80: sort\'s indirect-object slot is not print\'s';
+# Number=-1
+test_statement 'my @s = sort $by -1, 0;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Symbol             $by
+	    Token::Number             -1
+	    Token::Operator           ,
+	    Token::Number             0
+	    Token::Structure          ;
+};
 
-	# Number=-1
-	test_statement 'my @s = sort $by -1, 0;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @s
-		    Token::Operator           =
-		    Token::Word               sort
-		    Token::Symbol             $by
-		    Token::Number             -1
-		    Token::Operator           ,
-		    Token::Number             0
-		    Token::Structure          ;
-	};
+# Number::Float=.5
+test_statement 'my @s = sort $by .5, .2;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @s
+	    Token::Operator               =
+	    Token::Word                   sort
+	    Token::Symbol                 $by
+	    Token::Number::Float          .5
+	    Token::Operator               ,
+	    Token::Number::Float          .2
+	    Token::Structure              ;
+};
 
-	# Number::Float=.5
-	test_statement 'my @s = sort $by .5, .2;', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Symbol                 @s
-		    Token::Operator               =
-		    Token::Word                   sort
-		    Token::Symbol                 $by
-		    Token::Number::Float          .5
-		    Token::Operator               ,
-		    Token::Number::Float          .2
-		    Token::Structure              ;
-	};
+# Symbol=%h
+test_statement 'my @s = sort $by %h;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Symbol             $by
+	    Token::Symbol             %h
+	    Token::Structure          ;
+};
 
-	# Symbol=%h
-	test_statement 'my @s = sort $by %h;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @s
-		    Token::Operator           =
-		    Token::Word               sort
-		    Token::Symbol             $by
-		    Token::Symbol             %h
-		    Token::Structure          ;
-	};
+# Symbol=*STDOUT
+test_statement 'my @s = sort $by *STDOUT;', q{
+	Statement::Variable
+	    Token::Word           my
+	    Token::Symbol             @s
+	    Token::Operator           =
+	    Token::Word               sort
+	    Token::Symbol             $by
+	    Token::Symbol             *STDOUT
+	    Token::Structure          ;
+};
 
-	# Symbol=*STDOUT
-	test_statement 'my @s = sort $by *STDOUT;', q{
-		Statement::Variable
-		    Token::Word           my
-		    Token::Symbol             @s
-		    Token::Operator           =
-		    Token::Word               sort
-		    Token::Symbol             $by
-		    Token::Symbol             *STDOUT
-		    Token::Structure          ;
-	};
-
-	# Regexp::Match=/(\w)(\w)/
-	test_statement 'my @s = sort $by /(\w)(\w)/, 1;', q{
-		Statement::Variable
-		    Token::Word               my
-		    Token::Symbol                 @s
-		    Token::Operator               =
-		    Token::Word                   sort
-		    Token::Symbol                 $by
-		    Token::Regexp::Match          /(\w)(\w)/
-		    Token::Operator               ,
-		    Token::Number                 1
-		    Token::Structure              ;
-	};
-}
+# Regexp::Match=/(\w)(\w)/
+test_statement 'my @s = sort $by /(\w)(\w)/, 1;', q{
+	Statement::Variable
+	    Token::Word               my
+	    Token::Symbol                 @s
+	    Token::Operator               =
+	    Token::Word                   sort
+	    Token::Symbol                 $by
+	    Token::Regexp::Match          /(\w)(\w)/
+	    Token::Operator               ,
+	    Token::Number                 1
+	    Token::Structure              ;
+};
 
 # The controls: the spaced operators after the scalar, a dot before a
 # string, the keyword x, a list that starts with an array and a word
