@@ -16,7 +16,7 @@
 use lib 't/lib';
 use PPI::Test::pragmas;
 use utf8;
-use Test::More tests => 680 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 682 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use PPI             ();
 use PPI::Test::Tree qw( test_document test_statement );
@@ -10617,4 +10617,110 @@ test_statement 'return { a => 2 };', q{
 	            Token::Number                  2
 	        Token::Structure               }
 	    Token::Structure                   ;
+};
+
+# §79 -- under the class feature `method NAME` declares a method, and perl
+# reads the word after method as its name whatever it is spelled like
+# (toke.c: KEY_method forces the next word, as KEY_sub does), so a method
+# named x, y or s is a Statement::Sub: `use feature "class"; class C {
+# method x { 7 } } print C->new->x` prints 7.  PPI read the x as the
+# repetition operator after a word and the y and s as a transliteration and
+# a substitution, which swallowed the method body.
+TODO: {
+	local $TODO = 'PCL §79: a method named like an operator or a quote-like'
+	  . ' operator is not its name';
+
+	# method x / y / s / q { ... }: four methods, by those names
+	test_document q{
+		use feature "class";
+		class C { method x { 1 } method y { 2 } method s { 3 } method q { 4 } }
+	}, q{
+		Statement::Include
+		    Token::Word                        use
+		    Token::Word                            feature
+		    Token::Quote::Double                   "class"
+		    Token::Structure                       ;
+		Statement::Package
+		    Token::Word                        class
+		    Token::Word                            C
+		    Structure::Block
+		        Token::Structure                   {
+		        Statement::Sub
+		            Token::Word                        method
+		            Token::Word                            x
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      1
+		                Token::Structure                   }
+		        Statement::Sub
+		            Token::Word                        method
+		            Token::Word                            y
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      2
+		                Token::Structure                   }
+		        Statement::Sub
+		            Token::Word                        method
+		            Token::Word                            s
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      3
+		                Token::Structure                   }
+		        Statement::Sub
+		            Token::Word                        method
+		            Token::Word                            q
+		            Structure::Block
+		                Token::Structure                   {
+		                Statement
+		                    Token::Number                      4
+		                Token::Structure                   }
+		        Token::Structure                   }
+	};
+}
+
+# The controls: a method named like a plain word, and sub x / sub y outside
+# a class, were right.
+# method z, sub x, sub y: subs by their names (control)
+test_document q{
+	use feature "class";
+	class C { method z { 4 } } sub x { 1 } sub y { 2 }
+}, q{
+	Statement::Include
+	    Token::Word                        use
+	    Token::Word                            feature
+	    Token::Quote::Double                   "class"
+	    Token::Structure                       ;
+	Statement::Package
+	    Token::Word                        class
+	    Token::Word                            C
+	    Structure::Block
+	        Token::Structure                   {
+	        Statement::Sub
+	            Token::Word                        method
+	            Token::Word                            z
+	            Structure::Block
+	                Token::Structure                   {
+	                Statement
+	                    Token::Number                      4
+	                Token::Structure                   }
+	        Token::Structure                   }
+	Statement::Sub
+	    Token::Word                        sub
+	    Token::Word                            x
+	    Structure::Block
+	        Token::Structure                   {
+	        Statement
+	            Token::Number                      1
+	        Token::Structure                   }
+	Statement::Sub
+	    Token::Word                        sub
+	    Token::Word                            y
+	    Structure::Block
+	        Token::Structure                   {
+	        Statement
+	            Token::Number                      2
+	        Token::Structure                   }
 };
