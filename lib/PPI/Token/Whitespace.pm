@@ -405,19 +405,14 @@ sub __TOKENIZER__on_char {
 		# After another number
 		return 'Operator' if $prev->isa('PPI::Token::Number');
 
-		# After going into scope/brackets
-		if (
-			$prev->isa('PPI::Token::Structure')
-			and (
-				$prec eq '('
-				or
-				$prec eq '{'
-				or
-				$prec eq ';'
-			)
-		) {
-			return 'Regexp::Match';
-		}
+		# After an opening bracket or a ; perl expects a term -- the first
+		# element of a list, of an anonymous array or hash, a subscript's
+		# index, a statement -- and a / starts a match there: ( /x/ ),
+		# [ /b/g ], $a[ /x/ ? 0 : 1 ], { /x/ and ... }.  _term_expected
+		# answers it with the < arm's table; a block's } is decided below.
+		return 'Regexp::Match'
+			if $prev->isa('PPI::Token::Structure') and $prec ne '}'
+			and $t->_term_expected;
 
 		# After the body of a format a statement starts
 		return 'Regexp::Match' if $prev->isa('PPI::Token::Format');

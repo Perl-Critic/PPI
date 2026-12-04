@@ -10981,154 +10981,150 @@ test_statement 'print $x < $y;', q{
 # `$_ = "xbxb"; my $r = [ /b/g ]; print scalar @$r` prints 2, and
 # `$a[ /x/ ? 0 : 1 ]` is the element the match picks.  PPI's / arm took a
 # match after ( { and ;, and a division after [.
-TODO: {
-	local $TODO = 'PCL §81: a / after an opening [ is a division';
+# the match /b/g
+test_statement 'my $r = [ /b/g ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /b/g
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match /b/g
-	test_statement 'my $r = [ /b/g ];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /b/g
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
+# the match /(b)/
+test_statement 'my $r = [ /(b)/ ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /(b)/
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match /(b)/
-	test_statement 'my $r = [ /(b)/ ];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /(b)/
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
+# the match /(.)b/g
+test_statement 'my @r = map [ /(.)b/g ], @l;', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         @r
+	    Token::Operator                       =
+	    Token::Word                           map
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /(.)b/g
+	        Token::Structure                  ]
+	    Token::Operator                       ,
+	    Token::Symbol                         @l
+	    Token::Structure                      ;
+};
 
-	# the match /(.)b/g
-	test_statement 'my @r = map [ /(.)b/g ], @l;', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         @r
-		    Token::Operator                       =
-		    Token::Word                           map
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /(.)b/g
-		        Token::Structure                  ]
-		    Token::Operator                       ,
-		    Token::Symbol                         @l
-		    Token::Structure                      ;
-	};
+# the match //
+test_statement 'my $r = [ //, 1 ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              //
+	            Token::Operator                   ,
+	            Token::Number                     1
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match //
-	test_statement 'my $r = [ //, 1 ];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              //
-		            Token::Operator                   ,
-		            Token::Number                     1
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
+# the match /a/
+test_statement 'my $r = [ /a/, /b/ ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /a/
+	            Token::Operator                   ,
+	            Token::Regexp::Match              /b/
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match /a/
-	test_statement 'my $r = [ /a/, /b/ ];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /a/
-		            Token::Operator                   ,
-		            Token::Regexp::Match              /b/
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
+# the match /a/
+test_statement 'my $r = [[ /a/ ], [ /z/ ]];', q{
+	Statement::Variable
+	    Token::Word                               my
+	    Token::Symbol                                 $r
+	    Token::Operator                               =
+	    Structure::Constructor
+	        Token::Structure                          [
+	        Statement
+	            Structure::Constructor
+	                Token::Structure                          [
+	                Statement
+	                    Token::Regexp::Match                      /a/
+	                Token::Structure                          ]
+	            Token::Operator                           ,
+	            Structure::Constructor
+	                Token::Structure                          [
+	                Statement
+	                    Token::Regexp::Match                      /z/
+	                Token::Structure                          ]
+	        Token::Structure                          ]
+	    Token::Structure                              ;
+};
 
-	# the match /a/
-	test_statement 'my $r = [[ /a/ ], [ /z/ ]];', q{
-		Statement::Variable
-		    Token::Word                               my
-		    Token::Symbol                                 $r
-		    Token::Operator                               =
-		    Structure::Constructor
-		        Token::Structure                          [
-		        Statement
-		            Structure::Constructor
-		                Token::Structure                          [
-		                Statement
-		                    Token::Regexp::Match                      /a/
-		                Token::Structure                          ]
-		            Token::Operator                           ,
-		            Structure::Constructor
-		                Token::Structure                          [
-		                Statement
-		                    Token::Regexp::Match                      /z/
-		                Token::Structure                          ]
-		        Token::Structure                          ]
-		    Token::Structure                              ;
-	};
+# the match /b/
+test_statement 'my $r = [/b/];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /b/
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match /b/
-	test_statement 'my $r = [/b/];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /b/
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
+# the match /=/
+test_statement 'my $r = [ /=/ ];', q{
+	Statement::Variable
+	    Token::Word                       my
+	    Token::Symbol                         $r
+	    Token::Operator                       =
+	    Structure::Constructor
+	        Token::Structure                  [
+	        Statement
+	            Token::Regexp::Match              /=/
+	        Token::Structure                  ]
+	    Token::Structure                      ;
+};
 
-	# the match /=/
-	test_statement 'my $r = [ /=/ ];', q{
-		Statement::Variable
-		    Token::Word                       my
-		    Token::Symbol                         $r
-		    Token::Operator                       =
-		    Structure::Constructor
-		        Token::Structure                  [
-		        Statement
-		            Token::Regexp::Match              /=/
-		        Token::Structure                  ]
-		    Token::Structure                      ;
-	};
-
-	# the match /x/
-	test_statement 'print $a[ /x/ ? 0 : 1 ];', q{
-		Token::Word                   print
-		Token::Symbol                     $a
-		Structure::Subscript
-		    Token::Structure              [
-		    Statement::Expression
-		        Token::Regexp::Match          /x/
-		        Token::Operator               ?
-		        Token::Number                 0
-		        Token::Operator               :
-		        Token::Number                 1
-		    Token::Structure              ]
-		Token::Structure                  ;
-	};
-}
+# the match /x/
+test_statement 'print $a[ /x/ ? 0 : 1 ];', q{
+	Token::Word                   print
+	Token::Symbol                     $a
+	Structure::Subscript
+	    Token::Structure              [
+	    Statement::Expression
+	        Token::Regexp::Match          /x/
+	        Token::Operator               ?
+	        Token::Number                 0
+	        Token::Operator               :
+	        Token::Number                 1
+	    Token::Structure              ]
+	Token::Structure                  ;
+};
 
 # The controls: a / after ( { , or + was a match, and after [ when the
 # pattern starts with ^; a / after a closing ] or ), a subscript's }, a
