@@ -445,11 +445,10 @@ or write to the file.
 
 sub save {
 	my $self = shift;
-	local *FILE;
-	open( FILE, '>', $_[0] )    or return undef;
-	binmode FILE;
-	print FILE $self->serialize or return undef;
-	close FILE                  or return undef;
+	open( my $fh, '>', $_[0] ) or return undef;
+	binmode $fh;
+	print $fh $self->serialize or return undef;
+	close $fh                  or return undef;
 	return 1;
 }
 

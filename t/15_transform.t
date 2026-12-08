@@ -45,9 +45,9 @@ my $testdir = catdir( 't', 'data', '15_transform');
 ok( (-e $testdir and -d $testdir and -r $testdir), "Test directory $testdir found" );
 
 # Find the .pm test files
-opendir( TESTDIR, $testdir ) or die "opendir: $!";
-my @files = sort grep { /\.pm$/ } readdir(TESTDIR);
-closedir( TESTDIR ) or die "closedir: $!";
+opendir( my $fh, $testdir ) or die "opendir: $!";
+my @files = sort grep { /\.pm$/ } readdir($fh);
+closedir( $fh ) or die "closedir: $!";
 ok( scalar @files, 'Found at least one .pm file' );
 
 

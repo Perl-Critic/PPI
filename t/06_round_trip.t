@@ -65,13 +65,12 @@ foreach my $file ( @files ) {
 
 sub roundtrip_ok {
 	my $file = shift;
-	local *FILE;
-	my $rv = open( FILE, '<', $file );
+	my $rv = open( my $fh, '<', $file );
 	ok( $rv, "$file: Found file " );
 	SKIP: {
 		skip "No file to test", 7 unless $rv;
-		my $source = do { local $/ = undef; <FILE> };
-		close FILE;
+		my $source = do { local $/ = undef; <$fh> };
+		close $fh;
 		ok( length $source, "$file: Loaded cleanly" );
 		$source =~ s/(?:\015{1,2}\012|\015|\012)/\n/g;
 
