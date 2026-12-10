@@ -2,7 +2,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 14 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 18 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use B 'perlstring';
 
@@ -431,6 +431,90 @@ SIMPLE_LIST: {
 		'PPI::Token::Structure',    ';',
 	  ],
 	  "simple custom boilerplate modules";
+}
+
+SAME_LINE_FEATURE: {
+	local $TODO = "GH#460: features not applied on the line of the use";
+	test_document
+	  'use feature "signatures"; sub foo ($x) {}',
+	  [
+		'PPI::Statement::Include',    'use feature "signatures";',
+		'PPI::Token::Word',           'use',
+		'PPI::Token::Word',           'feature',
+		'PPI::Token::Quote::Double',  '"signatures"',
+		'PPI::Token::Structure',      ';',
+		'PPI::Statement::Sub',        'sub foo ($x) {}',
+		'PPI::Token::Word',           'sub',
+		'PPI::Token::Word',           'foo',
+		'PPI::Structure::Signature',  '($x)',
+		'PPI::Token::Structure',      '(',
+		'PPI::Statement::Expression', '$x',
+		'PPI::Token::Symbol',         '$x',
+		'PPI::Token::Structure',      ')',
+		'PPI::Structure::Block',      '{}',
+		'PPI::Token::Structure',      '{',
+		'PPI::Token::Structure',      '}',
+	  ],
+	  "use feature enables signatures for the rest of its line";
+	test_document
+	  'use v5.36; sub foo ($x) {}',
+	  [
+		'PPI::Statement::Include',     'use v5.36;',
+		'PPI::Token::Word',            'use',
+		'PPI::Token::Number::Version', 'v5.36',
+		'PPI::Token::Structure',       ';',
+		'PPI::Statement::Sub',         'sub foo ($x) {}',
+		'PPI::Token::Word',            'sub',
+		'PPI::Token::Word',            'foo',
+		'PPI::Structure::Signature',   '($x)',
+		'PPI::Token::Structure',       '(',
+		'PPI::Statement::Expression',  '$x',
+		'PPI::Token::Symbol',          '$x',
+		'PPI::Token::Structure',       ')',
+		'PPI::Structure::Block',       '{}',
+		'PPI::Token::Structure',       '{',
+		'PPI::Token::Structure',       '}',
+	  ],
+	  "use VERSION enables signatures for the rest of its line";
+	test_document
+	  'use experimental "signatures"; sub foo ($x) {}',
+	  [
+		'PPI::Statement::Include',    'use experimental "signatures";',
+		'PPI::Token::Word',           'use',
+		'PPI::Token::Word',           'experimental',
+		'PPI::Token::Quote::Double',  '"signatures"',
+		'PPI::Token::Structure',      ';',
+		'PPI::Statement::Sub',        'sub foo ($x) {}',
+		'PPI::Token::Word',           'sub',
+		'PPI::Token::Word',           'foo',
+		'PPI::Structure::Signature',  '($x)',
+		'PPI::Token::Structure',      '(',
+		'PPI::Statement::Expression', '$x',
+		'PPI::Token::Symbol',         '$x',
+		'PPI::Token::Structure',      ')',
+		'PPI::Structure::Block',      '{}',
+		'PPI::Token::Structure',      '{',
+		'PPI::Token::Structure',      '}',
+	  ],
+	  "use experimental enables signatures for the rest of its line";
+	test_document
+	  [ feature_mods => { signatures => 1 } ],
+	  'no feature "signatures"; sub foo ($x) {}',
+	  [
+		'PPI::Statement::Include',   'no feature "signatures";',
+		'PPI::Token::Word',          'no',
+		'PPI::Token::Word',          'feature',
+		'PPI::Token::Quote::Double', '"signatures"',
+		'PPI::Token::Structure',     ';',
+		'PPI::Statement::Sub',       'sub foo ($x) {}',
+		'PPI::Token::Word',          'sub',
+		'PPI::Token::Word',          'foo',
+		'PPI::Token::Prototype',     '($x)',
+		'PPI::Structure::Block',     '{}',
+		'PPI::Token::Structure',     '{',
+		'PPI::Token::Structure',     '}',
+	  ],
+	  "no feature disables signatures for the rest of its line";
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );
