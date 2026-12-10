@@ -1,6 +1,6 @@
 Revision history for Perl extension PPI
 
-{{$NEXT}}
+1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
 	  the same line (GH#460)
 
