@@ -1,19 +1,19 @@
 package    #
   DepReqs;
 
-use 5.010;
+use 5.020;
 use strictures 2;
+use experimental qw( signatures postderef );
 
-use Test::DependentModules;
+use HTTP::Tiny;
+use JSON::PP 'decode_json';
 use IO::All;
-use MetaCPAN::Client;
-use List::Util 'uniqstr';
+use List::Util qw( min uniqstr );
 use Devel::Confess;
-use Safe::Isa '$_call_if_object';
 
 1;
 
-__PACKAGE__->run unless caller;
+__PACKAGE__->run(@ARGV) unless caller;
 
 sub exclusions {    # this lists USERs of ppi, their DEPs go below
     qr@^(
@@ -90,93 +90,109 @@ sub cpm_install_fails {    # this lists first-level DEPs of USERs
     )$@x
 }
 
-sub force_big_metacpan_fetch {
-    ## force metacpan to actually return the whole dependents list
-    # https://github.com/metacpan/metacpan-client/issues/122
-    my $old_fetch = \&MetaCPAN::Client::fetch;
-    my $new_fetch = sub { $old_fetch->( shift, shift . "?size=5000", @_ ) };
-    { no warnings 'redefine'; *MetaCPAN::Client::fetch = $new_fetch; }
-
-    return $old_fetch;
+sub run ( $class, $max_level = 10 ) {
+    $class->write_dependents($max_level);
+    $class->prepare_shard( 0, 1 );
+    return;
 }
 
-sub run {
-    my $old_fetch = force_big_metacpan_fetch;
+sub write_dependents ( $class, $max_level ) {
+    my @levels = $class->dependents_by_level($max_level);
+    say "level $_: " . $levels[ $_ - 1 ]->@* . " dependents" for 1 .. @levels;
+    io("xt/dependents")->print( map "$_\n", sort map $_->@*, @levels );
+    return;
+}
 
-    { no warnings 'redefine'; *MetaCPAN::Client::fetch = $old_fetch; }
+sub prepare_shard ( $class, $index, $count ) {
+    my @all  = io("xt/dependents")->chomp->slurp;
+    my @mine = @all[ grep $_ % $count == $index, 0 .. $#all ];
+    say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
-    my $c = MetaCPAN::Client->new;
-
-    my @deps = _resolve_reverse_dependencies( PPI => 10, exclusions(), $c );
-
-    say "writing dependents file";
-    io( -e "xt" ? "xt/dependents" : "dependents" )->print( join "\n", @deps );
-
-    say "getting modules to pre-install";
-    my $cpm_fails = cpm_install_fails;
-    my @reqs;
-    my @skip;
-    for my $dependent (@deps) {
-        say $dependent;
-        my @dep_reqs = map @{ $c->release($_)->dependency }, $dependent;
-        my @fails =    #
-          map $_->{module}, grep $_->{module} =~ $cpm_fails, @dep_reqs;
-        if (@fails) {
-            push @skip, $dependent;
-            say "skipping dependent $dependent because "
-              . "it requires modules that fail to install: @fails";
+    my $cpm_fails = $class->cpm_install_fails;
+    my ( @testable, @requires );
+    for my $dist (@mine) {
+        my @prereqs = $class->prereqs($dist);
+        if ( my @fails = grep /$cpm_fails/, @prereqs ) {
+            say "skipping $dist, its prereqs fail to install: @fails";
             next;
         }
-        push @reqs, @dep_reqs;
+        push @testable, $dist;
+        push @requires, @prereqs;
     }
-    say "skipping dependents because "
-      . "they requires modules that fail to install: @skip"
-      if @skip;
 
-    say "writing dependency pre-install file";
+    # Test::DependentModules dies on dists whose author isn't in the CPAN index,
+    # which in a parallel run loses the dist's result silently
+    require Test::DependentModules;
+    Test::DependentModules::_load_cpan();
+    my %known = map +( $_ => 1 ), grep $class->has_known_author($_), @testable;
+    say "skipping $_, its author is not in the CPAN index"
+      for grep !$known{$_}, @testable;
+    my @known = grep $known{$_}, @testable;
+
+    io("xt/dependents")->print( map "$_\n", @known );
     io("xt/cpanfile")
-      ->print( join "\n",
-        uniqstr map qq[requires "$_->{module}" => "$_->{version}";], @reqs );
-
-    say "debug printing file";
-    say io("xt/cpanfile")->all;
-
-    # test early that all modules don't have an author that crashes tests later
-    # !!! careful, this changes CWD !!!
-    say "testing dists for author names";
-    Test::DependentModules::_load_cpan;
-    for my $name (@deps) {
-        say $name;
-        my $mod = $name;
-        $mod =~ s/-/::/g;
-        next unless    #
-          my $dist = Test::DependentModules::_get_distro($mod);
-        $dist->author->id;
-    }
-
-    say "done";
+      ->print( map qq[requires "$_";\n], uniqstr sort "PPI", @requires );
+    printf "testing %d dependents, pre-installing %d modules\n",
+      scalar @known, scalar uniqstr @requires;
+    return;
 }
 
-sub _resolve_reverse_dependencies {
-    my ( $base_dist, $depth, $exclude, $c ) = @_;
-
-    my ( @work, %deps, %seen ) = ($base_dist);
-
-    for my $level ( 1 .. $depth ) {
-        say "resolving level: $level";
-        for my $dist (@work) {
-            my $deps = $c->rev_deps($dist);
-
-            while ( my $dist = $deps->next->$_call_if_object("distribution") ) {
-                next if $seen{$dist}++;
-                next if $exclude and $dist =~ $exclude;
-                $deps{$level}{$dist} = 1;
-            }
-        }
-
-        @work = sort keys %{ $deps{$level} };
+sub dependents_by_level ( $class, $max_level ) {
+    my $exclude = $class->exclusions;
+    my %seen    = ( PPI => 1 );
+    my ( @work, @levels ) = ("PPI");
+    for ( 1 .. $max_level ) {
+        @work = sort grep !$seen{$_}++, grep !/$exclude/,
+          map $class->reverse_dependencies($_), @work;
+        last if not @work;
+        push @levels, [@work];
     }
+    return @levels;
+}
 
-    my @deps = uniqstr map keys %{$_}, values %deps;
-    return sort @deps;
+sub reverse_dependencies ( $class, $dist ) {
+    my ( $page, @dependents ) = (0);
+    while (1) {
+        $page++;
+        my $result = $class->fetch_json(    #
+            "reverse_dependencies/dist/$dist?page=$page&page_size=500"
+        );
+        my @found = map $_->{distribution}, $result->{data}->@*;
+        push @dependents, @found;
+        return @dependents if not @found or @dependents >= $result->{total};
+    }
+}
+
+sub prereqs ( $class, $dist ) {
+    my $release = $class->fetch_json("release/$dist");
+    return grep $_ ne "perl", map $_->{module},
+      grep +( $_->{relationship} eq "requires" and $_->{phase} ne "develop" ),
+      $release->{dependency}->@*;
+}
+
+sub has_known_author ( $class, $dist ) {
+    ( my $module = $dist ) =~ s/-/::/g;
+    my @modules = CPAN::Shell->expand( Module => $module );
+    return 1 if @modules != 1;    # Test::DependentModules reports these itself
+    my $distribution = $modules[0]->distribution;
+    return 1 if not $distribution;
+    return $distribution->author ? 1 : 0;
+}
+
+sub http ($class) { state $http = HTTP::Tiny->new( timeout => 60 ) }
+
+sub fetch_json ( $class, $path ) {
+    my $url   = "https://fastapi.metacpan.org/v1/$path";
+    my $tries = 8;
+    for my $try ( 1 .. $tries ) {
+        my $response = $class->http->get($url);
+        return decode_json $response->{content} if $response->{success};
+        die "giving up on $url: $response->{status} $response->{reason}\n"
+          if $try == $tries
+          or $response->{status} == 404;
+        my $retry_after = $response->{headers}{"retry-after"} // "";
+        my $wait = $retry_after =~ /^\d+$/ ? $retry_after : min( 2**$try, 120 );
+        warn "fetching $url failed: $response->{status}, retry in ${wait}s\n";
+        sleep $wait;
+    }
 }

@@ -3,30 +3,111 @@ name: test dependent modules
 
 on:
   workflow_dispatch:
+    inputs:
+      ppi_ref:
+        description: PPI branch, tag or full 40-character commit SHA to test, by default the commit this runs on
+        type: string
+        default: ""
+      max_level:
+        description: levels of reverse dependencies to test
+        type: number
+        default: 10
+
+env:
+  SHARDS: 20
 
 jobs:
-  build-and-test-job:
-    name: Build distribution
+  list:
+    name: List dependents
     runs-on: ubuntu-latest
     container:
       image: perldocker/perl-tester:5.36
     steps:
       - uses: actions/checkout@v6
-      - name: Run Tests
-        env:
-          AUTHOR_TESTING: 0
-          AUTOMATED_TESTING: 1
-          EXTENDED_TESTING: 1
-          RELEASE_TESTING: 1
-        run: auto-build-and-test-dist
       - name: install action prereqs
-        run: cpm install -g Test::DependentModules IO::All
+        run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess
+      - name: list dependents
+        run: perl -Ixt -MDepReqs -e 'DepReqs->write_dependents(@ARGV)' ${{ inputs.max_level }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dependents
+          path: xt/dependents
+
+  test:
+    name: Test dependents, shard ${{ matrix.shard }}
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    container:
+      image: perldocker/perl-tester:5.36
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        id: ppi
+        with:
+          ref: ${{ inputs.ppi_ref || github.sha }}
+          path: ppi
+      - uses: actions/download-artifact@v8
+        with:
+          name: dependents
+          path: xt
+      - name: install action prereqs
+        run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess
       - name: generate dep prereqs
-        run: perl -Ixt -MDepReqs -e 'DepReqs->run'
+        run: perl -Ixt -MDepReqs -e 'DepReqs->prepare_shard(@ARGV)' ${{ matrix.shard }} $SHARDS
+      # some prereqs always fail to install, and Test::DependentModules
+      # retries the ones that are missing, so a failure here isn't fatal
       - name: install dep prereqs
+        continue-on-error: true
         run: cpm install -g --cpanfile xt/cpanfile --show-build-log-on-failure
+      - name: show the PPI under test
+        run: |
+          mkdir -p dm-logs
+          echo "${{ steps.ppi.outputs.commit }}" > dm-logs/ppi-commit.txt
+          cd / && PERL5LIB=$GITHUB_WORKSPACE/ppi/lib perl -MPPI -e 'print "$INC{q{PPI.pm}} $PPI::VERSION\n"'
       - name: Test Dependents
         env:
           TEST_DEPENDENTS: 1
-          PERL_TEST_DM_CPAN_VERBOSE: 1
-        run: prove --norc -l xt/author/dependent-modules.t
+          PERL_TEST_DM_PROCESSES: 4
+          PERL_TEST_DM_TIMEOUT: 1200
+        run: |
+          export PERL5LIB=$GITHUB_WORKSPACE/ppi/lib PERL_TEST_DM_LOG_DIR=$GITHUB_WORKSPACE/dm-logs
+          prove --norc xt/author/dependent-modules.t
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dm-logs-${{ matrix.shard }}
+          path: dm-logs
+
+  summary:
+    name: Summarize
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dm-logs-*
+          path: dm-logs
+      - name: collect results
+        run: |
+          cat dm-logs/*/*-status.log | sort > status.txt
+          shards=$(ls dm-logs/*/*-status.log | wc -l)
+          {
+            echo "PPI commit: $(cat dm-logs/*/ppi-commit.txt | sort -u)"
+            echo "results from $shards of $SHARDS shards"
+            echo '```'
+            cut -d: -f1 status.txt | sort | uniq -c
+            echo
+            grep '^FAIL' status.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$shards" -eq "$SHARDS"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: status
+          path: status.txt
