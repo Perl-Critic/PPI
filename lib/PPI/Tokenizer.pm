@@ -173,6 +173,8 @@ sub new {
 		class        => 'PPI::Token::BOM',
 		zone         => 'PPI::Token::Whitespace',
 		feature_set  => undef,
+		in_include   => undef, # inside a use or no statement
+		line_resume  => undef, # where a paused line continues
 
 		# Output token buffer
 		tokens       => [],
@@ -512,6 +514,7 @@ sub _char {
 # Returns undef on error
 sub _process_next_line {
 	my $self = shift;
+	return $self->_resume_line if defined $self->{line_resume};
 
 	# Fill the line buffer
 	my $rv;
@@ -536,11 +539,28 @@ sub _process_next_line {
 		PPI::Exception->throw("Error at line $self->{line_count}");
 	}
 
+	return $self->_process_line_chars;
+}
+
+sub _resume_line {
+	my $self = shift;
+	$self->{line_cursor} = $self->{line_resume};
+	$self->{line_resume} = undef;
+	return $self->_process_line_chars;
+}
+
+sub _process_line_chars {
+	my $self = shift;
+
 	# If we can't deal with the entire line, process char by char
+	my $rv;
 	while ( $rv = $self->_process_next_char ) {}
 	unless ( defined $rv ) {
 		PPI::Exception->throw("Error at line $self->{line_count}, character $self->{line_cursor}");
 	}
+
+	# The rest of a paused line comes with the next call
+	return 1 if defined $self->{line_resume};
 
 	# Trigger any action that needs to happen at the end of a line
 	$self->{class}->__TOKENIZER__on_line_end( $self );
@@ -551,6 +571,21 @@ sub _process_next_line {
 	}
 
 	return 1;
+}
+
+# The current character is the ; ending a use or no statement. If code
+# follows on the same line, pause the line after the ;, so that the Lexer
+# can apply the statement's feature changes (through _features) before that
+# code is tokenized. Returns 0 as the ; is handled, like
+# __TOKENIZER__commit and __TOKENIZER__on_char do.
+sub _end_include {
+	my $self = shift;
+	$self->{in_include} = undef;
+	return 0 if substr( $self->{line}, $self->{line_cursor} + 1 )    #
+	  =~ /^\s*$/;
+	$self->{line_resume} = $self->{line_cursor};
+	$self->{line_cursor} = $self->{line_length};
+	return 0;
 }
 
 

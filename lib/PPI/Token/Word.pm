@@ -316,6 +316,9 @@ sub __TOKENIZER__commit {
 			$token_class = 'Magic';
 		} else {
 			$token_class = 'Word';
+			$t->{in_include} = 1
+			  if ( $word eq 'use' or $word eq 'no' )
+			  and ( !$tokens[0] or $tokens[0]->isa('PPI::Token::Structure') );
 		}
 	}
 

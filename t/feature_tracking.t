@@ -434,7 +434,6 @@ SIMPLE_LIST: {
 }
 
 SAME_LINE_FEATURE: {
-	local $TODO = "GH#460: features not applied on the line of the use";
 	test_document
 	  'use feature "signatures"; sub foo ($x) {}',
 	  [

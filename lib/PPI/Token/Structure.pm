@@ -70,9 +70,11 @@ sub __TOKENIZER__on_char {
 }
 
 sub __TOKENIZER__commit {
-	my $t = $_[1];
-	$t->_new_token( 'Structure', substr( $t->{line}, $t->{line_cursor}, 1 ) );
+	my $t    = $_[1];
+	my $char = substr( $t->{line}, $t->{line_cursor}, 1 );
+	$t->_new_token( 'Structure', $char );
 	$t->_finalize_token;
+	return $t->_end_include if $t->{in_include} and $char eq ';';
 	0;
 }
 
