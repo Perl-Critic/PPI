@@ -56,7 +56,7 @@ may have 'sub' in front of them.
 use strict;
 use PPI::Statement::Sub ();
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 our @ISA = "PPI::Statement::Sub";
 

@@ -41,7 +41,7 @@ string and will not be parsed by PPI.
 use strict;
 use PPI::Statement::Include ();
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 our @ISA = "PPI::Statement::Include";
 

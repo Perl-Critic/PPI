@@ -48,7 +48,7 @@ PPI's quote engine.
 use strict;
 use PPI::Token ();
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 our @ISA = "PPI::Token";
 
