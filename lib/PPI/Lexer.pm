@@ -376,6 +376,14 @@ my %STATEMENT_CLASSES = (
 	'__END__'   => 'PPI::Statement::End',
 );
 
+# Without the class feature these are ordinary words, e.g. calls of subs
+# that happen to have these names
+my %CLASS_FEATURE_STATEMENTS = (
+	'class'  => 'PPI::Statement::Package',
+	'field'  => 'PPI::Statement::Variable',
+	'ADJUST' => 'PPI::Statement::Scheduled',
+);
+
 sub _statement {
 	my ($self, $Parent, $Token) = @_;
 	# my $self   = shift;
@@ -421,11 +429,14 @@ sub _statement {
 	my $is_lexsub = 0;
 
 	# Is it a token in our known classes list
-	my $content = $Token->content;
+	my $content  = $Token->content;
+	my $features = $self->{features_stack}[-1] || {};
 	my $class =
-	  ( $content eq 'try' and ( $self->{features_stack}[-1] || {} )->{try} )
-	  ? 'PPI::Statement::Compound'
+	    ( $content eq 'try' and $features->{try} ) ? 'PPI::Statement::Compound'
+	  : ( $features->{class} and $CLASS_FEATURE_STATEMENTS{$content} )
+	  ? $CLASS_FEATURE_STATEMENTS{$content}
 	  : $STATEMENT_CLASSES{$content};
+	my $is_method = $features->{class} && $content eq 'method';
 
 	if ( $class ) {
 		# Is the next significant token a =>
@@ -449,10 +460,12 @@ sub _statement {
 				last;
 			}
 
-			# Lexical subroutine
+			# Lexical subroutine, or lexical method (perl 5.42)
 			if (
 				$content =~ /^(?:my|our|state)\z/
-				and $Next->isa( 'PPI::Token::Word' ) and $Next->content eq 'sub'
+				and $Next->isa( 'PPI::Token::Word' )
+				and ( $Next->content eq 'sub'
+					or $features->{class} and $Next->content eq 'method' )
 			) {
 				# This should be PPI::Statement::Sub rather than PPI::Statement::Variable
 				$class = undef;
@@ -511,8 +524,9 @@ sub _statement {
 	# If it's a token in our list, use that class
 	return $class if $class;
 
-	# Handle the more in-depth sub detection
-	if ( $is_lexsub || $content eq 'sub' ) {
+	# Handle the more in-depth sub detection.  A method is a sub too, and as
+	# with sub END { ... }, perl takes method END { ... } as the END phaser.
+	if ( $is_lexsub || $content eq 'sub' || $is_method ) {
 		# Read ahead to the next significant token
 		my $Next;
 		while ( $Next = $self->_get_token ) {

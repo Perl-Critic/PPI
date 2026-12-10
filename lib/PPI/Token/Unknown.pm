@@ -117,7 +117,7 @@ sub __TOKENIZER__on_char {
 
 		# Is it a nameless arg in a signature?
 		my %noname = ( ')' => 1, '=' => 1, ',' => 1 );
-		if ( $noname{$char} and $t->_current_token_has_signatures_active ) {
+		if ( $noname{$char} and $t->_current_token_takes_signature ) {
 			$t->{class} = $t->{token}->set_class('Symbol');
 			return $t->_finalize_token->__TOKENIZER__on_char($t);
 		}
@@ -161,7 +161,7 @@ sub __TOKENIZER__on_char {
 		}
 
 		# Is it a nameless arg in a signature?
-		if ( $char eq ')' and $t->_current_token_has_signatures_active ) {
+		if ( $char eq ')' and $t->_current_token_takes_signature ) {
 			$t->{class} = $t->{token}->set_class('Symbol');
 			return $t->_finalize_token->__TOKENIZER__on_char($t);
 		}
@@ -212,7 +212,7 @@ sub __TOKENIZER__on_char {
 		}
 
 		# Is it a nameless arg in a signature?
-		if ( $char eq ')' and $t->_current_token_has_signatures_active ) {
+		if ( $char eq ')' and $t->_current_token_takes_signature ) {
 			$t->{class} = $t->{token}->set_class('Symbol');
 			return $t->_finalize_token->__TOKENIZER__on_char($t);
 		}
@@ -438,6 +438,10 @@ sub __TOKENIZER__is_an_attribute {
 	# If we just had a prototype, then we are an attribute
 	return 1 if $p0->isa('PPI::Token::Prototype');
 
+	return 1
+	  if $t->_current_token_has_class_active
+	  and __is_a_class_feature_attribute(@tokens);
+
 	# Other than that, we would need to have had a bareword
 	return '' unless $p0->isa('PPI::Token::Word');
 
@@ -470,7 +474,36 @@ sub __TOKENIZER__is_an_attribute {
 	}
 
 	# We aren't an attribute
-	'';	
+	'';
+}
+
+# The attributes of the class feature: class NAME [VERSION] :isa(PARENT),
+# method [NAME] :ATTR and field $VAR :ATTR
+sub __is_a_class_feature_attribute {
+	my ( $p0, $p1, $p2 ) = @_;
+
+	return 1 if $p0->isa('PPI::Token::Symbol') and __is_word( $p1, 'field' );
+
+	( $p0, $p1, $p2 ) = ( $p1, $p2 )
+	  if $p0->isa('PPI::Token::Number') and __is_word( $p2, 'class' );
+	return '' if !$p0->isa('PPI::Token::Word');
+
+	# A method named method, as in $obj->method, takes no attributes
+	return 1 if $p0->content eq 'method' and !__is_arrow($p1);
+	return 1
+	  if ( __is_word( $p1, 'method' ) or __is_word( $p1, 'class' ) )
+	  and !__is_arrow($p2);
+	'';
+}
+
+sub __is_word {
+	my ( $token, $content ) = @_;
+	$token and $token->isa('PPI::Token::Word') and $token->content eq $content;
+}
+
+sub __is_arrow {
+	my ($token) = @_;
+	$token and $token->isa('PPI::Token::Operator') and $token->content eq '->';
 }
 
 1;
