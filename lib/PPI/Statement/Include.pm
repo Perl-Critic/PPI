@@ -250,6 +250,12 @@ sub arguments {
 	my %mods = $include->feature_mods;
 	# { signatures => "perl" }
 
+	# `use experimental 'class';`
+	my %mods = $include->feature_mods;
+	# { class => "perl" }
+
+The features PPI tracks are C<signatures>, C<try> and C<class>.
+
 Returns a hashref of features identified as enabled by the include, or undef if
 the include does not enable features. The value for each feature indicates the
 provider of the feature.
@@ -276,14 +282,14 @@ sub feature_mods {
 
 	my $module = $self->module or return;
 
-	my %known     = ( signatures => 1, try => 1 );
+	my %known     = ( signatures => 1, try => 1, class => 1 );
 	my $on_or_off = $type eq "use";
 
 	if ( $on_or_off
 		and my $custom = $self->_custom_feature_includes->{ $module } )  #
 	{ return $custom; }
 
-	if ( $module eq "feature" ) {
+	if ( $module eq "feature" or $module eq "experimental" ) {
 		my @features = grep $known{$_}, $self->_decompose_arguments;
 		return { map +( $_ => $on_or_off ? "perl" : 0 ), @features };
 	}
@@ -295,12 +301,12 @@ sub feature_mods {
 		my $v = $self->module_version->$_call_if_object("literal") || 0;
 		return { signatures => $v >= 2023 ? "perl" : 0 };
 	}
-	elsif ( $module eq "experimental" ) {
-		my $wants_signatures = grep /signatures/, $self->_decompose_arguments;
-		return { signatures => $wants_signatures ? "perl" : 0 };
-	}
 	elsif ( $module eq "Syntax::Keyword::Try" ) {
 		return { try => $on_or_off ? "Syntax::Keyword::Try" : 0 };
+	}
+	elsif ( $module eq "Feature::Compat::Class" and $on_or_off ) {
+		# it has no unimport, so "no Feature::Compat::Class" changes nothing
+		return { class => "Feature::Compat::Class" };
 	}
 
 	return;

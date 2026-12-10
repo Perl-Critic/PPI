@@ -803,6 +803,7 @@ my %OBVIOUS_CONTENT = (
 
 
 my %USUALLY_FORCES = map { $_ => 1 } qw( sub package use no );
+my %CLASS_FEATURE_FORCES = map { $_ => 1 } qw( class method );
 
 # Try to determine operator/operand context, if possible.
 # Returns "operator", "operand", or "" if unknown.
@@ -1001,6 +1002,7 @@ my %LOOP_VARIABLE_DECLARATOR = map { $_ => 1 } qw( my our state );
 #
 #   a compound statement's   if ($y) { }, for (@y) { }, for my $i (@y) { }
 #   a named sub's signature  sub f ($x) { }
+#   a named method's         method f ($x) { }, under the class feature
 sub _paren_heads_statement_block {
 	my ( $self, $cursor ) = @_;
 	my ( $prev, $at )     = $self->_before_sub_decorations(
@@ -1021,7 +1023,8 @@ sub _paren_heads_statement_block {
 	my ($sub) = $self->_significant_before($at);
 	return (  $sub
 		  and $sub->isa("PPI::Token::Word")
-		  and $sub->content eq "sub" );
+		  and ( $sub->content eq "sub"
+			or $sub->content eq "method" and $self->_current_token_has_class_active ) );
 }
 
 # Assuming we are currently parsing the word 'x', return true
@@ -1090,6 +1093,14 @@ sub __current_token_is_forced_word {
 			return 1 if not $USUALLY_FORCES{$prevprev->content} and $prevprev->content ne '->';
 			return;
 		}
+
+		# Under the class feature, class and method name what follows them,
+		# so method q { ... } declares a method q.
+		return 1
+		  if $CLASS_FEATURE_FORCES{$content}
+		  and $t->_current_token_has_class_active
+		  and $prev->isa('PPI::Token::Word')
+		  and not( $prevprev and $prevprev->content eq '->' );
 	}
 	# pos on $t->{line} is guaranteed to be set at this point.
 
@@ -1108,6 +1119,55 @@ sub _features {
 }
 
 sub _current_token_has_signatures_active { shift->{feature_set}{signatures} }
+
+sub _current_token_has_class_active { shift->{feature_set}{class} }
+
+sub _current_token_takes_signature {
+	my ($self) = @_;
+	$self->_current_token_has_signatures_active
+	  or $self->_current_token_is_in_method_signature;
+}
+
+# A method's parentheses hold a signature even where the signatures feature
+# is off, so method m ($) { ... } has a nameless parameter, not $)
+sub _current_token_is_in_method_signature {
+	my ($self) = @_;
+	return if !$self->_current_token_has_class_active;
+
+	my $tokens = $self->{tokens};
+	my $depth  = 0;
+	my $cursor = $#$tokens;
+	for ( ; $cursor >= 0 ; $cursor-- ) {
+		my $token = $tokens->[$cursor];
+		next if !$token->isa('PPI::Token::Structure');
+		my $content = $token->content;
+		if ( $content =~ /\A[)\]}]\z/ ) { $depth++; next }
+		next if $depth and $content eq ';';
+		if ( $depth ) { $depth--; next }
+		return if $content ne '(';
+		last;
+	}
+	return if $cursor < 0;
+
+	my @before;
+	while ( --$cursor >= 0 and @before < 3 ) {
+		my $token = $tokens->[$cursor];
+		next if !$token->significant;
+		# Attributes come between the name and the signature
+		next if $token->isa('PPI::Token::Attribute')
+		  or $token->isa('PPI::Token::Operator') and $token->content eq ':';
+		push @before, $token;
+	}
+	shift @before if $before[0] and $before[0]->isa('PPI::Token::Word')
+	  and $before[0]->content ne 'method';
+	my ( $keyword, $prior ) = @before;
+	return (
+		      $keyword
+		  and $keyword->isa('PPI::Token::Word')
+		  and $keyword->content eq 'method'
+		  and not( $prior and $prior->content eq '->' )
+	);
+}
 
 1;
 
