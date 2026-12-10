@@ -125,9 +125,8 @@ parsed directly to create the document.
 If passed zero arguments, a "blank" document will be created that contains
 no content at all.
 
-In all cases, the document is considered to be "anonymous" and not tied back
-to where it was created from. Specifically, if you create a PPI::Document from
-a filename, the document will B<not> remember where it was created from.
+If the document is created from a filename, that file name will be used as the
+default value of the C<filename> attribute.
 
 Returns a C<PPI::Document> object, or C<undef> if parsing fails.
 L<PPI::Exception> objects can also be thrown if there are parsing problems.
@@ -185,6 +184,12 @@ the default inspections. The argument to the sub will be the
 L<PPI::Statement::Include> object.
 
 This can be useful when your work project has a complex boilerplate module.
+
+=head3 filename
+
+This can be used to provide a file name in the case where the document is
+created from a scalar reference, or override the recorded file name in the
+case where the document is created from a filename.
 
 =cut
 
@@ -353,8 +358,8 @@ sub get_cache {
 
 =head2 filename
 
-The C<filename> accessor returns the name of the file in which the document
-is stored.
+The C<filename> accessor returns the value of the C<filename> attribute,
+whether explicitly provided as an argument to C<new()>, or defaulted.
 
 =cut
 
