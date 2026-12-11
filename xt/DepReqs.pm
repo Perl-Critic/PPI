@@ -20,6 +20,8 @@ use Devel::Confess;
 
 use constant DEFAULT_MAX_LEVEL => 10;
 
+our $fetch_tries = 12;
+
 1;
 
 __PACKAGE__->run(@ARGV) unless caller;
@@ -115,16 +117,23 @@ sub provide_dependents ( $class, $max_level ) {
       and $max_level == DEFAULT_MAX_LEVEL
       and $class->is_from_last_week($earlier);
 
+    my $fallback  = $earlier // $class->newest_earlier_list("dependents");
+    my $generated = do {
+
+        # with a list to fall back to, waiting out an outage only delays the run
+        local $fetch_tries = $fallback ? 3 : $fetch_tries;
+        eval { $class->write_dependents($max_level); 1 };
+    };
+
     # later runs reuse only lists made from MetaCPAN, or a reused list would
     # stay less than a week old forever
-    if ( eval { $class->write_dependents($max_level); 1 } ) {
+    if ($generated) {
         io("xt/dependents")->copy("xt/new-dependents");
         return;
     }
-    $earlier //= $class->newest_earlier_list("dependents");
-    die $@ if not $earlier;
+    die $@ if not $fallback;
     warn $@;
-    return $class->reuse_list( $earlier,
+    return $class->reuse_list( $fallback,
         "MetaCPAN failed, so its max_level may differ" );
 }
 
@@ -293,12 +302,11 @@ sub fetch_github_json ( $class, $path ) {
 }
 
 sub fetch ( $class, $url, $http = $class->http ) {
-    my $tries = 12;
-    for my $try ( 1 .. $tries ) {
+    for my $try ( 1 .. $fetch_tries ) {
         my $response = $http->get($url);
         return $response if $response->{status} < 400;
         die "giving up on $url: $response->{status} $response->{reason}\n"
-          if $try == $tries
+          if $try == $fetch_tries
           or $response->{status} == 404;
         my $retry_after = $response->{headers}{"retry-after"} // "";
         my $wait = $retry_after =~ /^\d+$/ ? $retry_after : min( 2**$try, 300 );
