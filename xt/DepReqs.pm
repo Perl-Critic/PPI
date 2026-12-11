@@ -9,7 +9,13 @@ use HTTP::Tiny;
 use JSON::PP 'decode_json';
 use IO::All;
 use List::Util qw( min uniqstr );
+use Time::Piece;
+use Time::Seconds 'ONE_WEEK';
+use IO::Uncompress::Unzip qw( unzip $UnzipError );
+use GitHub::Actions       qw( %github add_to_job_summary );
 use Devel::Confess;
+
+use constant DEFAULT_MAX_LEVEL => 10;
 
 1;
 
@@ -90,9 +96,60 @@ sub cpm_install_fails {    # this lists first-level DEPs of USERs
     )$@x
 }
 
-sub run ( $class, $max_level = 10 ) {
+sub run ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
     $class->write_dependents($max_level);
     $class->prepare_shard( 0, 1 );
+    return;
+}
+
+# The list changes little from day to day, so one an earlier run made in the
+# last week will do.  MetaCPAN's reverse dependencies are also sometimes down
+# for longer than the retries in fetch last, and then an older list will do.
+sub provide_dependents ( $class, $max_level ) {
+    my $earlier = $class->newest_earlier_list;
+    return $class->reuse_list( $earlier, "it is less than a week old" )
+      if $earlier
+      and $max_level == DEFAULT_MAX_LEVEL
+      and $class->is_from_last_week($earlier);
+
+    # later runs reuse only lists made from MetaCPAN, or a reused list would
+    # stay less than a week old forever
+    if ( eval { $class->write_dependents($max_level); 1 } ) {
+        io("xt/dependents")->copy("xt/new-dependents");
+        return;
+    }
+    die $@ if not $earlier;
+    warn $@;
+    return $class->reuse_list( $earlier,
+        "MetaCPAN failed, so its max_level may differ" );
+}
+
+sub newest_earlier_list ($class) {
+    my $artifacts = $class->fetch_github_json(
+        "actions/artifacts?name=new-dependents&per_page=100");
+    my ($newest) =
+      grep +( !$_->{expired} and $_->{workflow_run}{id} ne $github{RUN_ID} ),
+      $artifacts->{artifacts}->@*;
+    return $newest;
+}
+
+sub is_from_last_week ( $class, $artifact ) {
+    my $created =
+      Time::Piece->strptime( $artifact->{created_at}, "%Y-%m-%dT%H:%M:%SZ" );
+    return time - $created->epoch < ONE_WEEK;
+}
+
+sub reuse_list ( $class, $artifact, $reason ) {
+    my $run = $artifact->{workflow_run}{id};
+    my $storage =
+      $class->fetch( $artifact->{archive_download_url}, $class->github_http );
+    my $zip = $class->fetch( $storage->{headers}{location} )->{content};
+    die "unzipping the list of run $run failed: $UnzipError\n" unless    #
+      unzip \$zip => "xt/dependents", Name => "new-dependents";
+    my $message = "This run tests the dependents listed by run $run"
+      . " at $artifact->{created_at}, because $reason.";
+    say $message;
+    add_to_job_summary($message) if $github{STEP_SUMMARY};
     return;
 }
 
@@ -181,12 +238,35 @@ sub has_known_author ( $class, $dist ) {
 
 sub http ($class) { state $http = HTTP::Tiny->new( timeout => 60 ) }
 
+# The token lives in the client rather than in arguments, which Devel::Confess
+# would print, and the client doesn't follow redirects, which would carry the
+# token to the storage that artifact downloads redirect to
+sub github_http ($class) {
+    state $http = HTTP::Tiny->new(
+        timeout         => 60,
+        max_redirect    => 0,
+        default_headers => {
+            Authorization => "Bearer $github{TOKEN}",
+            Accept        => "application/vnd.github+json",
+        },
+    );
+}
+
 sub fetch_json ( $class, $path ) {
-    my $url   = "https://fastapi.metacpan.org/v1/$path";
+    return decode_json $class->fetch("https://fastapi.metacpan.org/v1/$path")
+      ->{content};
+}
+
+sub fetch_github_json ( $class, $path ) {
+    my $url = "https://api.github.com/repos/$github{REPOSITORY}/$path";
+    return decode_json $class->fetch( $url, $class->github_http )->{content};
+}
+
+sub fetch ( $class, $url, $http = $class->http ) {
     my $tries = 12;
     for my $try ( 1 .. $tries ) {
-        my $response = $class->http->get($url);
-        return decode_json $response->{content} if $response->{success};
+        my $response = $http->get($url);
+        return $response if $response->{status} < 400;
         die "giving up on $url: $response->{status} $response->{reason}\n"
           if $try == $tries
           or $response->{status} == 404;
