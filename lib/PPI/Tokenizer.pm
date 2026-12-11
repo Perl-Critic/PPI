@@ -879,10 +879,13 @@ sub __current_token_is_forced_word {
 		}
 
 		# Under the class feature, class and method name what follows them,
-		# so method q { ... } declares a method q.
+		# so method q { ... } declares a method q.  Object::Pad's role, too.
 		return 1
-		  if $CLASS_FEATURE_FORCES{$content}
-		  and $t->_current_token_has_class_active
+		  if (
+			$CLASS_FEATURE_FORCES{$content}
+			and $t->_current_token_has_class_active
+			or $content eq 'role' and $t->_current_token_has_object_pad_active
+		  )
 		  and $prev->isa('PPI::Token::Word')
 		  and not( $prevprev and $prevprev->content eq '->' );
 	}
@@ -905,6 +908,10 @@ sub _features {
 sub _current_token_has_signatures_active { shift->{feature_set}{signatures} }
 
 sub _current_token_has_class_active { shift->{feature_set}{class} }
+
+sub _current_token_has_object_pad_active {
+	( shift->{feature_set}{class} || '' ) eq 'Object::Pad';
+}
 
 sub _current_token_takes_signature {
 	my ($self) = @_;
@@ -942,6 +949,12 @@ sub _current_token_is_in_method_signature {
 		  or $token->isa('PPI::Token::Operator') and $token->content eq ':';
 		push @before, $token;
 	}
+
+	# Object::Pad's BUILD (...) { }, APPLY (...) { } and ADJUST :params (...) { }
+	return 1
+	  if $self->_current_token_has_object_pad_active
+	  and __is_phaser_with_signature(@before);
+
 	shift @before if $before[0] and $before[0]->isa('PPI::Token::Word')
 	  and $before[0]->content ne 'method';
 	my ( $keyword, $prior ) = @before;
@@ -951,6 +964,16 @@ sub _current_token_is_in_method_signature {
 		  and $keyword->content eq 'method'
 		  and not( $prior and $prior->content eq '->' )
 	);
+}
+
+my %PHASERS_WITH_SIGNATURE = map { $_ => 1 } qw( BUILD APPLY ADJUST );
+
+sub __is_phaser_with_signature {
+	my ( $phaser, $prior ) = @_;
+	return (  $phaser
+		  and $phaser->isa('PPI::Token::Word')
+		  and $PHASERS_WITH_SIGNATURE{ $phaser->content }
+		  and ( !$prior or $prior->isa('PPI::Token::Structure') ) );
 }
 
 1;

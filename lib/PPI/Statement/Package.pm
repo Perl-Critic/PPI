@@ -22,7 +22,8 @@ object.
 
 Under the C<class> feature (see L<perlclass>), a statement starting with
 'class' declares a package, too, and is a C<PPI::Statement::Package> as well.
-The methods below work the same for both.
+So is one starting with 'role' under L<Object::Pad>.  The methods below work
+the same for all of them.
 
 When working with package statements, please remember that packages only
 exist within their scope, and proper support for scoping has yet to be

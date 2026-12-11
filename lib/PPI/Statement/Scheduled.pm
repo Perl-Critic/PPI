@@ -53,6 +53,19 @@ Under the C<class> feature (see L<perlclass>), there is a sixth:
   	...
   }
 
+L<Object::Pad> adds C<BUILD> and C<APPLY>, and lets C<BUILD>, C<APPLY> and
+C<ADJUST :params> take a signature:
+
+  BUILD (@args) {
+  	# Executes when an object of the enclosing class is constructed
+  	...
+  }
+
+  APPLY ($mop) {
+  	# Executes when the enclosing role is applied to a class
+  	...
+  }
+
 Technically these scheduled blocks are actually subroutines, and in fact
 may have 'sub' (or under the C<class> feature, 'method') in front of them.
 
@@ -85,8 +98,8 @@ sub _complete {
 =head2 type
 
 The C<type> method returns the type of scheduled block, which should always be
-one of C<'BEGIN'>, C<'CHECK'>, C<'UNITCHECK'>, C<'INIT'>, C<'END'> or
-C<'ADJUST'>.
+one of C<'BEGIN'>, C<'CHECK'>, C<'UNITCHECK'>, C<'INIT'>, C<'END'>,
+C<'ADJUST'>, C<'BUILD'> or C<'APPLY'>.
 
 =cut
 

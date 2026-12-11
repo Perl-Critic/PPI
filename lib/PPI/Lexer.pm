@@ -384,6 +384,15 @@ my %CLASS_FEATURE_STATEMENTS = (
 	'ADJUST' => 'PPI::Statement::Scheduled',
 );
 
+# Object::Pad has these beyond the class feature
+my %OBJECT_PAD_STATEMENTS = (
+	%CLASS_FEATURE_STATEMENTS,
+	'role'  => 'PPI::Statement::Package',
+	'has'   => 'PPI::Statement::Variable',
+	'BUILD' => 'PPI::Statement::Scheduled',
+	'APPLY' => 'PPI::Statement::Scheduled',
+);
+
 sub _statement {
 	my ($self, $Parent, $Token) = @_;
 	# my $self   = shift;
@@ -433,9 +442,8 @@ sub _statement {
 	my $features = $self->{features_stack}[-1] || {};
 	my $class =
 	    ( $content eq 'try' and $features->{try} ) ? 'PPI::Statement::Compound'
-	  : ( $features->{class} and $CLASS_FEATURE_STATEMENTS{$content} )
-	  ? $CLASS_FEATURE_STATEMENTS{$content}
-	  : $STATEMENT_CLASSES{$content};
+	  : _class_feature_statements($features)->{$content}
+	  || $STATEMENT_CLASSES{$content};
 	my $is_method = $features->{class} && $content eq 'method';
 
 	if ( $class ) {
@@ -455,6 +463,8 @@ sub _statement {
 				'PPI::Statement::Scheduled' eq $class
 				and not ( $Next->isa( 'PPI::Token::Structure' )
 					and $Next->content =~ m/\A[{;]\z/ ) # }
+				and not ( _is_object_pad($features)
+					and _is_phaser_signature_or_attribute( $content, $Next ) )
 			) {
 				$class = undef;
 				last;
@@ -631,6 +641,30 @@ sub _statement {
 	return 'PPI::Statement';
 }
 
+sub _class_feature_statements {
+	my ($features) = @_;
+	return
+		_is_object_pad($features) ? \%OBJECT_PAD_STATEMENTS
+	  : $features->{class}        ? \%CLASS_FEATURE_STATEMENTS
+	  :                             {};
+}
+
+sub _is_object_pad {
+	my ($features) = @_;
+	return ( $features->{class} || '' ) eq 'Object::Pad';
+}
+
+# BUILD (SIGNATURE) { }, APPLY (SIGNATURE) { } and ADJUST :params (...) { }
+sub _is_phaser_signature_or_attribute {
+	my ( $phaser, $Next ) = @_;
+	return $Next->isa('PPI::Token::Structure') && $Next->content eq '('
+	  if $phaser eq 'BUILD' or $phaser eq 'APPLY';
+	return
+		 $phaser eq 'ADJUST'
+	  && $Next->isa('PPI::Token::Operator')
+	  && $Next->content eq ':';
+}
+
 sub _update_features {
 	my ( $self, $statement ) = @_;
 
@@ -673,6 +707,12 @@ sub _lex_statement {
 			$Token->isa('PPI::Token::Separator')
 		) {
 			# Rollback and end the statement
+			$self->_update_features( $Statement );
+			return $self->_rollback( $Token );
+		}
+
+		# Object::Pad's field $x { BLOCK } needs no semicolon
+		if ( $self->_is_field_initialiser( $Statement, 1 ) ) {
 			$self->_update_features( $Statement );
 			return $self->_rollback( $Token );
 		}
@@ -721,6 +761,32 @@ sub _lex_statement {
 	# Roll back any insignificant tokens, they'll get added at the Document level
 	$self->_update_features( $Statement );
 	$self->_rollback;
+}
+
+# Object::Pad's field $x :ATTRS { BLOCK }, where the block is the initialiser
+# rather than a subscript of $x.  With $has_block, the statement ends in the
+# block already.
+sub _is_field_initialiser {
+	my ( $self, $Statement, $has_block ) = @_;
+	return ''
+	  if !$Statement->isa('PPI::Statement::Variable')
+	  or !_is_object_pad( $self->{features_stack}[-1] || {} );
+
+	my ( $keyword, $variable, @attributes ) = $Statement->schildren;
+	if ($has_block) {
+		my $block = pop @attributes;
+		return '' if !$block or !$block->isa('PPI::Structure::Block');
+	}
+	return (  $keyword->content =~ /\A(?:field|has)\z/
+		  and $variable
+		  and $variable->isa('PPI::Token::Symbol')
+		  and !grep { !_is_attribute_part($_) } @attributes );
+}
+
+sub _is_attribute_part {
+	my ($Element) = @_;
+	return $Element->isa('PPI::Token::Attribute')
+	  || $Element->isa('PPI::Token::Operator') && $Element->content eq ':';
 }
 
 sub _lex_end {
@@ -1197,6 +1263,7 @@ sub _curly {
 			# $foo[]{}
 			return 'PPI::Structure::Subscript';
 		}
+		return 'PPI::Structure::Block' if $self->_is_field_initialiser($Parent);
 		if ( $content =~ /^(?:\$|\@)/ and $Element->isa('PPI::Token::Symbol') ) {
 			# $foo{}, @foo{}
 			return 'PPI::Structure::Subscript';

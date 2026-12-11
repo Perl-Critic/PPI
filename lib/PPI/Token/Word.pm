@@ -299,11 +299,14 @@ sub __TOKENIZER__commit {
 				or ( $tokens[0]->{content} eq 'class'
 					or $tokens[0]->{content} eq 'method' )
 				and $t->_current_token_has_class_active
-			) ) {
+				or $tokens[0]->{content} eq 'role'
+				and $t->_current_token_has_object_pad_active
+			) or $word eq 'ADJUST' and $t->_current_token_has_object_pad_active ) {
 				# ... UNLESS it's after 'sub' (or, under the
-				# class feature, 'class' or 'method') in which
-				# case it is a sub name and an attribute
-				# operator.
+				# class feature, 'class' or 'method', or
+				# Object::Pad's 'role') in which case it is a
+				# sub name and an attribute operator, or it is
+				# Object::Pad's ADJUST :params.
 				# We COULD have checked this at the top
 				# level of checks, but this would impose
 				# an additional performance per-word

@@ -52,7 +52,7 @@ our @ISA = "PPI::Statement::Expression";
 
 The C<type> method checks and returns the declaration type of the statement,
 which will be one of 'my', 'local', 'our', or 'state', or under the C<class>
-feature (see L<perlclass>) 'field'.
+feature (see L<perlclass>) 'field', or under L<Object::Pad> 'has'.
 
 Returns a string of the type, or C<undef> if the type cannot be detected
 (which is probably a bug).
@@ -69,7 +69,7 @@ sub type {
 	shift @schild if _INSTANCE($schild[0], 'PPI::Token::Label');
 
 	# Get the type
-	(_INSTANCE($schild[0], 'PPI::Token::Word') and $schild[0]->content =~ /^(my|local|our|state|field)$/)
+	(_INSTANCE($schild[0], 'PPI::Token::Word') and $schild[0]->content =~ /^(my|local|our|state|field|has)$/)
 		? $schild[0]->content
 		: undef;
 }

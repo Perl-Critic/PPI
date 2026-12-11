@@ -7,6 +7,9 @@ Revision history for Perl extension PPI
 	  (GH#299, GH#346) (toddr-bot)
 	- use experimental no longer turns off the signatures feature when it
 	  names other features, and turns on try
+	- parse the syntax of Object::Pad 0.807 and later: role statements,
+	  the BUILD and APPLY phasers, signatures on BUILD, APPLY and
+	  ADJUST :params, field initialiser blocks, and the older has
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on

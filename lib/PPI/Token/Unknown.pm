@@ -440,7 +440,7 @@ sub __TOKENIZER__is_an_attribute {
 
 	return 1
 	  if $t->_current_token_has_class_active
-	  and __is_a_class_feature_attribute(@tokens);
+	  and __is_a_class_feature_attribute( $t, @tokens );
 
 	# Other than that, we would need to have had a bareword
 	return '' unless $p0->isa('PPI::Token::Word');
@@ -478,27 +478,37 @@ sub __TOKENIZER__is_an_attribute {
 }
 
 # The attributes of the class feature: class NAME [VERSION] :isa(PARENT),
-# method [NAME] :ATTR and field $VAR :ATTR
+# method [NAME] :ATTR and field $VAR :ATTR, and those of Object::Pad: role
+# NAME [VERSION] :ATTR, has $VAR :ATTR and ADJUST :params
 sub __is_a_class_feature_attribute {
-	my ( $p0, $p1, $p2 ) = @_;
+	my ( $t, $p0, $p1, $p2 ) = @_;
+	my $is_object_pad = $t->_current_token_has_object_pad_active;
 
-	return 1 if $p0->isa('PPI::Token::Symbol') and __is_word( $p1, 'field' );
+	my %fields   = map { $_ => 1 } 'field', $is_object_pad ? 'has'  : ();
+	my %packages = map { $_ => 1 } 'class', $is_object_pad ? 'role' : ();
+
+	return 1 if $p0->isa('PPI::Token::Symbol') and __is_word( $p1, \%fields );
 
 	( $p0, $p1, $p2 ) = ( $p1, $p2 )
-	  if $p0->isa('PPI::Token::Number') and __is_word( $p2, 'class' );
+	  if $p0->isa('PPI::Token::Number')
+	  and __is_word( $p2, \%packages );
 	return '' if !$p0->isa('PPI::Token::Word');
 
 	# A method named method, as in $obj->method, takes no attributes
-	return 1 if $p0->content eq 'method' and !__is_arrow($p1);
+	my %takes_attributes =
+	  ( method => 1, $is_object_pad ? ( ADJUST => 1 ) : () );
+	return 1 if $takes_attributes{ $p0->content } and !__is_arrow($p1);
 	return 1
-	  if ( __is_word( $p1, 'method' ) or __is_word( $p1, 'class' ) )
+	  if __is_word( $p1, { method => 1, %packages } )
 	  and !__is_arrow($p2);
 	'';
 }
 
 sub __is_word {
-	my ( $token, $content ) = @_;
-	$token and $token->isa('PPI::Token::Word') and $token->content eq $content;
+	my ( $token, $contents ) = @_;
+	$token
+	  and $token->isa('PPI::Token::Word')
+	  and $contents->{ $token->content };
 }
 
 sub __is_arrow {

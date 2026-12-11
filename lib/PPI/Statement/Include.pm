@@ -254,7 +254,13 @@ sub arguments {
 	my %mods = $include->feature_mods;
 	# { class => "perl" }
 
-The features PPI tracks are C<signatures>, C<try> and C<class>.
+	# `use Object::Pad;`
+	my %mods = $include->feature_mods;
+	# { class => "Object::Pad" }
+
+The features PPI tracks are C<signatures>, C<try> and C<class>.  Under
+C<< class => "Object::Pad" >>, PPI also parses the syntax that only
+L<Object::Pad> has, such as C<role>.
 
 Returns a hashref of features identified as enabled by the include, or undef if
 the include does not enable features. The value for each feature indicates the
@@ -304,9 +310,11 @@ sub feature_mods {
 	elsif ( $module eq "Syntax::Keyword::Try" ) {
 		return { try => $on_or_off ? "Syntax::Keyword::Try" : 0 };
 	}
-	elsif ( $module eq "Feature::Compat::Class" and $on_or_off ) {
-		# it has no unimport, so "no Feature::Compat::Class" changes nothing
-		return { class => "Feature::Compat::Class" };
+	elsif ( $module =~ /\A(?:Feature::Compat::Class|Object::Pad)\z/
+		and $on_or_off )
+	{
+		# neither has an unimport, so "no Object::Pad" changes nothing
+		return { class => $module };
 	}
 
 	return;
