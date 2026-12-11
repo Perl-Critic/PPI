@@ -131,10 +131,11 @@ sub provide_dependents ( $class, $max_level ) {
         io("xt/dependents")->copy("xt/new-dependents");
         return;
     }
-    die $@ if not $fallback;
     warn $@;
     return $class->reuse_list( $fallback,
-        "MetaCPAN failed, so its max_level may differ" );
+        "MetaCPAN failed, so its max_level may differ" )
+      if $fallback;
+    return $class->reuse_committed_list;
 }
 
 sub newest_earlier_list ( $class, $name ) {
@@ -159,11 +160,23 @@ sub reuse_list ( $class, $artifact, $reason ) {
     my $zip = $class->fetch( $storage->{headers}{location} )->{content};
     die "unzipping the list of run $run failed: $UnzipError\n" unless    #
       unzip \$zip => "xt/dependents", Name => $artifact->{name};
-    my $message = "This run tests the dependents listed by run $run"
-      . " at $artifact->{created_at}, because $reason.";
+    return $class->report( "This run tests the dependents listed by run $run"
+          . " at $artifact->{created_at}, because $reason." );
+}
+
+sub report ( $class, $message ) {
     say $message;
     add_to_job_summary($message) if $github{STEP_SUMMARY};
     return;
+}
+
+# Artifacts expire after 90 days, so a list kept in the repository is the last
+# resort.  Refresh it now and then from a run's new-dependents artifact.
+sub reuse_committed_list ($class) {
+    io("xt/committed-dependents")->copy("xt/dependents");
+    return $class->report( "This run tests the dependents in"
+          . " xt/committed-dependents, because MetaCPAN failed"
+          . " and no earlier run kept a list." );
 }
 
 sub write_dependents ( $class, $max_level ) {
