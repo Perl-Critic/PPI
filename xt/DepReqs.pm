@@ -13,6 +13,9 @@ use Time::Piece;
 use Time::Seconds 'ONE_WEEK';
 use IO::Uncompress::Unzip qw( unzip $UnzipError );
 use GitHub::Actions       qw( %github add_to_job_summary );
+use Dist::Metadata;
+use File::Temp 'tempdir';
+use File::Basename 'basename';
 use Devel::Confess;
 
 use constant DEFAULT_MAX_LEVEL => 10;
@@ -166,6 +169,8 @@ sub prepare_shard ( $class, $index, $count ) {
     my @mine = @all[ grep $_ % $count == $index, 0 .. $#all ];
     say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
+    require Test::DependentModules;
+    Test::DependentModules::_load_cpan();
     my $cpm_fails = $class->cpm_install_fails;
     my ( @testable, @requires );
     for my $dist (@mine) {
@@ -180,8 +185,6 @@ sub prepare_shard ( $class, $index, $count ) {
 
     # Test::DependentModules dies on dists whose author isn't in the CPAN index,
     # which in a parallel run loses the dist's result silently
-    require Test::DependentModules;
-    Test::DependentModules::_load_cpan();
     my %known = map +( $_ => 1 ), grep $class->has_known_author($_), @testable;
     say "skipping $_, its author is not in the CPAN index"
       for grep !$known{$_}, @testable;
@@ -221,19 +224,45 @@ sub reverse_dependencies ( $class, $dist ) {
     }
 }
 
+# Reads the prereqs from the tarball on a CPAN mirror instead of asking MetaCPAN,
+# whose API is sometimes down for hours.  Dists the CPAN index can't resolve get
+# none, since Test::DependentModules reports those itself.
 sub prereqs ( $class, $dist ) {
-    my $release = $class->fetch_json("release/$dist");
-    return grep $_ ne "perl", map $_->{module},
-      grep +( $_->{relationship} eq "requires" and $_->{phase} ne "develop" ),
-      $release->{dependency}->@*;
+    my $distribution = $class->cpan_distribution($dist)              or return;
+    my $tarball      = $class->download_tarball( $distribution->id ) or return;
+    my $meta         = eval { Dist::Metadata->new( file => $tarball )->meta };
+    if ( not $meta ) {
+        warn "reading the prereqs of $dist failed: $@";
+        return;
+    }
+    my $prereqs = $meta->effective_prereqs;
+    return grep $_ ne "perl",
+      map $prereqs->requirements_for( $_, "requires" )->required_modules,
+      qw( configure build test runtime );
+}
+
+sub cpan_distribution ( $class, $dist ) {
+    ( my $module = $dist ) =~ s/-/::/g;
+    my @modules = CPAN::Shell->expand( Module => $module );
+    return if @modules != 1;
+    return $modules[0]->distribution;
+}
+
+sub download_tarball ( $class, $id ) {
+    state $dir = tempdir( CLEANUP => 1 );
+    my $tarball = "$dir/" . basename $id;
+    my $content =
+      eval { $class->fetch("https://www.cpan.org/authors/id/$id")->{content} };
+    if ( not defined $content ) {
+        warn $@;
+        return;
+    }
+    io($tarball)->binary->print($content);
+    return $tarball;
 }
 
 sub has_known_author ( $class, $dist ) {
-    ( my $module = $dist ) =~ s/-/::/g;
-    my @modules = CPAN::Shell->expand( Module => $module );
-    return 1 if @modules != 1;    # Test::DependentModules reports these itself
-    my $distribution = $modules[0]->distribution;
-    return 1 if not $distribution;
+    my $distribution = $class->cpan_distribution($dist) or return 1;
     return $distribution->author ? 1 : 0;
 }
 
