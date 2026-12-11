@@ -70,23 +70,46 @@ jobs:
         run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions
       - name: generate dep prereqs
         run: perl -Ixt -MDepReqs -e 'DepReqs->prepare_shard(@ARGV)' ${{ matrix.shard }} $SHARDS
+      # A week's runs share their prereqs, so that a baseline and a branch
+      # tested in the same week see the same versions, and installing them
+      # takes minutes.  perl -V tells apart builds of the image's perl, which
+      # XS modules depend on.
+      - name: name the prereq cache
+        id: cache-key
+        run: >
+          echo "key=prereqs-${{ matrix.shard }}-$(date +%G-%V)-$(perl -V | sha1sum | cut -c1-12)-${{ hashFiles('xt/cpanfile') }}"
+          >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: local
+          key: ${{ steps.cache-key.outputs.key }}
       # some prereqs always fail to install, and Test::DependentModules
       # retries the ones that are missing, so a failure here isn't fatal
       - name: install dep prereqs
+        if: steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: cpm install -g --cpanfile xt/cpanfile --show-build-log-on-failure
+        run: cpm install -L local --cpanfile xt/cpanfile --show-build-log-on-failure
+      # saved right away, because shard jobs fail whenever a dependent does,
+      # and actions/cache saves only after jobs that succeed
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: local
+          key: ${{ steps.cache-key.outputs.key }}
       - name: show the PPI under test
         run: |
           mkdir -p dm-logs
           echo "${{ steps.ppi.outputs.commit }}" > dm-logs/ppi-commit.txt
-          cd / && PERL5LIB=$GITHUB_WORKSPACE/ppi/lib perl -MPPI -e 'print "$INC{q{PPI.pm}} $PPI::VERSION\n"'
+          cd / && PERL5LIB=$GITHUB_WORKSPACE/ppi/lib:$GITHUB_WORKSPACE/local/lib/perl5 perl -MPPI -e 'print "$INC{q{PPI.pm}} $PPI::VERSION\n"'
       - name: Test Dependents
         env:
           TEST_DEPENDENTS: 1
           PERL_TEST_DM_PROCESSES: 4
           PERL_TEST_DM_TIMEOUT: 1200
         run: |
-          export PERL5LIB=$GITHUB_WORKSPACE/ppi/lib PERL_TEST_DM_LOG_DIR=$GITHUB_WORKSPACE/dm-logs
+          export PERL5LIB=$GITHUB_WORKSPACE/ppi/lib:$GITHUB_WORKSPACE/local/lib/perl5 PERL_TEST_DM_LOG_DIR=$GITHUB_WORKSPACE/dm-logs
+          export PATH=$GITHUB_WORKSPACE/local/bin:$PATH
           prove --norc xt/author/dependent-modules.t
       - uses: actions/upload-artifact@v7
         if: always()
