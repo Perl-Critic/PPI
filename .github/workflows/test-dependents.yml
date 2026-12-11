@@ -20,6 +20,9 @@ jobs:
   list:
     name: List dependents
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     container:
       image: perldocker/perl-tester:5.36
     steps:
@@ -27,7 +30,38 @@ jobs:
       - name: install action prereqs
         run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess
       - name: list dependents
+        id: list
+        continue-on-error: true
         run: perl -Ixt -MDepReqs -e 'DepReqs->write_dependents(@ARGV)' ${{ inputs.max_level }}
+      # MetaCPAN's reverse dependencies are sometimes down for longer than
+      # the retries in DepReqs last, and the list changes little from day to
+      # day, so the newest list an earlier run kept will do
+      - name: find the list of an earlier run
+        id: earlier
+        if: steps.list.outcome == 'failure'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { data } = await github.rest.actions.listArtifactsForRepo({
+              ...context.repo, name: 'dependents', per_page: 100,
+            });
+            const artifact = data.artifacts.find(
+              a => !a.expired && a.workflow_run.id !== context.runId );
+            if (!artifact) {
+              core.setFailed('MetaCPAN failed, and no earlier run kept a list');
+              return;
+            }
+            core.setOutput('run_id', artifact.workflow_run.id);
+            await core.summary.addRaw(
+              `MetaCPAN failed, so this run tests the dependents listed by run ${artifact.workflow_run.id} at ${artifact.created_at}, whose max_level may differ.\n`
+            ).write();
+      - uses: actions/download-artifact@v8
+        if: steps.list.outcome == 'failure'
+        with:
+          name: dependents
+          path: xt
+          run-id: ${{ steps.earlier.outputs.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         with:
           name: dependents
