@@ -183,7 +183,7 @@ sub http ($class) { state $http = HTTP::Tiny->new( timeout => 60 ) }
 
 sub fetch_json ( $class, $path ) {
     my $url   = "https://fastapi.metacpan.org/v1/$path";
-    my $tries = 8;
+    my $tries = 12;
     for my $try ( 1 .. $tries ) {
         my $response = $class->http->get($url);
         return decode_json $response->{content} if $response->{success};
@@ -191,7 +191,7 @@ sub fetch_json ( $class, $path ) {
           if $try == $tries
           or $response->{status} == 404;
         my $retry_after = $response->{headers}{"retry-after"} // "";
-        my $wait = $retry_after =~ /^\d+$/ ? $retry_after : min( 2**$try, 120 );
+        my $wait = $retry_after =~ /^\d+$/ ? $retry_after : min( 2**$try, 300 );
         warn "fetching $url failed: $response->{status}, retry in ${wait}s\n";
         sleep $wait;
     }
