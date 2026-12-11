@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: install action prereqs
-        run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions
+        run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions Dist::Metadata
       - name: list dependents
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -67,7 +67,7 @@ jobs:
           name: dependents
           path: xt
       - name: install action prereqs
-        run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions
+        run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions Dist::Metadata
       - name: generate dep prereqs
         run: perl -Ixt -MDepReqs -e 'DepReqs->prepare_shard(@ARGV)' ${{ matrix.shard }} $SHARDS
       # some prereqs always fail to install, and Test::DependentModules
