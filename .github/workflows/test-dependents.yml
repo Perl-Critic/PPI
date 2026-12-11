@@ -28,44 +28,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: install action prereqs
-        run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess
+        run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions
       - name: list dependents
-        id: list
-        continue-on-error: true
-        run: perl -Ixt -MDepReqs -e 'DepReqs->write_dependents(@ARGV)' ${{ inputs.max_level }}
-      # MetaCPAN's reverse dependencies are sometimes down for longer than
-      # the retries in DepReqs last, and the list changes little from day to
-      # day, so the newest list an earlier run kept will do
-      - name: find the list of an earlier run
-        id: earlier
-        if: steps.list.outcome == 'failure'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const { data } = await github.rest.actions.listArtifactsForRepo({
-              ...context.repo, name: 'dependents', per_page: 100,
-            });
-            const artifact = data.artifacts.find(
-              a => !a.expired && a.workflow_run.id !== context.runId );
-            if (!artifact) {
-              core.setFailed('MetaCPAN failed, and no earlier run kept a list');
-              return;
-            }
-            core.setOutput('run_id', artifact.workflow_run.id);
-            await core.summary.addRaw(
-              `MetaCPAN failed, so this run tests the dependents listed by run ${artifact.workflow_run.id} at ${artifact.created_at}, whose max_level may differ.\n`
-            ).write();
-      - uses: actions/download-artifact@v8
-        if: steps.list.outcome == 'failure'
-        with:
-          name: dependents
-          path: xt
-          run-id: ${{ steps.earlier.outputs.run_id }}
-          github-token: ${{ github.token }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: perl -Ixt -MDepReqs -e 'DepReqs->provide_dependents(@ARGV)' ${{ inputs.max_level }}
       - uses: actions/upload-artifact@v7
         with:
           name: dependents
           path: xt/dependents
+      # only there when the list was made from MetaCPAN, for later runs to reuse
+      - uses: actions/upload-artifact@v7
+        with:
+          name: new-dependents
+          path: xt/new-dependents
+          if-no-files-found: ignore
 
   test:
     name: Test dependents, shard ${{ matrix.shard }}
@@ -90,7 +67,7 @@ jobs:
           name: dependents
           path: xt
       - name: install action prereqs
-        run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess
+        run: cpm install -g Test::DependentModules Parallel::ForkManager IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions
       - name: generate dep prereqs
         run: perl -Ixt -MDepReqs -e 'DepReqs->prepare_shard(@ARGV)' ${{ matrix.shard }} $SHARDS
       # some prereqs always fail to install, and Test::DependentModules
