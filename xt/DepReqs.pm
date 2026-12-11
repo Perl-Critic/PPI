@@ -106,7 +106,7 @@ sub run ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
 # last week will do.  MetaCPAN's reverse dependencies are also sometimes down
 # for longer than the retries in fetch last, and then an older list will do.
 sub provide_dependents ( $class, $max_level ) {
-    my $earlier = $class->newest_earlier_list;
+    my $earlier = $class->newest_earlier_list("new-dependents");
     return $class->reuse_list( $earlier, "it is less than a week old" )
       if $earlier
       and $max_level == DEFAULT_MAX_LEVEL
@@ -118,15 +118,16 @@ sub provide_dependents ( $class, $max_level ) {
         io("xt/dependents")->copy("xt/new-dependents");
         return;
     }
+    $earlier //= $class->newest_earlier_list("dependents");
     die $@ if not $earlier;
     warn $@;
     return $class->reuse_list( $earlier,
         "MetaCPAN failed, so its max_level may differ" );
 }
 
-sub newest_earlier_list ($class) {
-    my $artifacts = $class->fetch_github_json(
-        "actions/artifacts?name=new-dependents&per_page=100");
+sub newest_earlier_list ( $class, $name ) {
+    my $artifacts =
+      $class->fetch_github_json("actions/artifacts?name=$name&per_page=100");
     my ($newest) =
       grep +( !$_->{expired} and $_->{workflow_run}{id} ne $github{RUN_ID} ),
       $artifacts->{artifacts}->@*;
@@ -145,7 +146,7 @@ sub reuse_list ( $class, $artifact, $reason ) {
       $class->fetch( $artifact->{archive_download_url}, $class->github_http );
     my $zip = $class->fetch( $storage->{headers}{location} )->{content};
     die "unzipping the list of run $run failed: $UnzipError\n" unless    #
-      unzip \$zip => "xt/dependents", Name => "new-dependents";
+      unzip \$zip => "xt/dependents", Name => $artifact->{name};
     my $message = "This run tests the dependents listed by run $run"
       . " at $artifact->{created_at}, because $reason.";
     say $message;
