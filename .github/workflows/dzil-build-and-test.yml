@@ -51,8 +51,6 @@ jobs:
       - uses: actions/checkout@v6 # codecov wants to be inside a Git repository
       - uses: actions/download-artifact@v8
         with: { name: build_dir }
-      - run: dzil authordeps --missing | cpanm
-      - run: dzil listdeps --missing --author | cpanm
       - run: cpan-install-dist-deps && test-dist
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
