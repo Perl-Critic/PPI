@@ -9,21 +9,3 @@ updates:
     github-actions:
       patterns:
       - "*"
-- package-ecosystem: npm
-  directory: "/"
-  schedule:
-    interval: daily
-    time: "10:00"
-  open-pull-requests-limit: 10
-  groups:
-    npm-minor-and-patch:
-      update-types:
-      - "minor"
-      - "patch"
-  ignore:
-  - dependency-name: acorn
-    versions:
-    - 8.1.1
-  - dependency-name: markdownlint
-    versions:
-    - 0.23.0
