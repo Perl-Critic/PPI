@@ -4,9 +4,11 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 25 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 30 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
+use Cwd qw( getcwd );
 use File::Spec::Functions qw( catfile );
+use File::Temp qw( tempdir );
 use PPI ();
 use Helper 'safe_new';
 
@@ -76,4 +78,28 @@ MISSING_FILE: {
 
 DOUBLE_REF: {
 	ok !PPI::Document->new( \\"3" ), "double-referenced input fails";
+}
+
+REF_TO_ARRAY_REF: {
+	local $TODO = "array references are parsed as a string";
+	is( PPI::Document->new( \["3"] ), undef, "reference to an array reference fails" );
+	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
+}
+
+REF_TO_UNDEF: {
+	local $TODO = "undef is parsed as an empty document";
+	is( PPI::Document->new( \undef ), undef, "reference to undef fails" );
+	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
+}
+
+FILE_NAMED_ZERO: {
+	local $TODO = "the file name 0 is mistaken for a missing one";
+	my $start_dir = getcwd;
+	chdir tempdir( CLEANUP => 1 ) or die "could not enter the temp dir: $!";
+	open my $fh, ">", "0" or die "could not create the file 0: $!";
+	print $fh "1;\n";
+	close $fh or die "could not write the file 0: $!";
+	my $doc = PPI::Document->new("0");
+	chdir $start_dir or die "could not return to $start_dir: $!";
+	is( $doc && $doc->serialize, "1;\n", "a file named 0 can be loaded" );
 }
