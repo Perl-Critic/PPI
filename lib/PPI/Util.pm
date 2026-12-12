@@ -43,7 +43,8 @@ sub _Document {
 
 # Provide a simple _slurp implementation
 sub _slurp {
-	my $file = shift or return "_slurp() failed: no filename provided";
+	my $file = shift;
+	return "_slurp() failed: no filename provided" if not length $file;
 	local $/ = undef;
 	open( my $fh, '<', $file ) or return "open($file) failed: $!";
 	my $source = <$fh>;

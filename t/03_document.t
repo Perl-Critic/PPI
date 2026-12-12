@@ -91,7 +91,6 @@ REF_TO_UNDEF: {
 }
 
 FILE_NAMED_ZERO: {
-	local $TODO = "the file name 0 is mistaken for a missing one";
 	my $start_dir = getcwd;
 	chdir tempdir( CLEANUP => 1 ) or die "could not enter the temp dir: $!";
 	open my $fh, ">", "0" or die "could not create the file 0: $!";
