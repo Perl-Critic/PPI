@@ -20,7 +20,7 @@ $$;                     # Magic  $$
 $#-;                    # Magic  $#-
 $$foo;                  # Symbol $foo   Dereference of $foo
 $^W;                    # Magic  $^W
-$^WIDE_SYSTEM_CALLS;    # Magic  $^WIDE_SYSTEM_CALLS
+$^WIDE_SYSTEM_CALLS;    # Magic  $^W    followed by a bareword
 ${^MATCH};              # Magic  ${^MATCH}
 @{^_Bar};               # Magic  @{^_Bar}
 ${^_Bar}[0];            # Magic  @{^_Bar}
@@ -50,21 +50,16 @@ END_PERL
 }
 
 CARET_VARIABLES: {
-	tokens_are "\$^W", [ Magic => "\$^W" ];
-	tokens_are "\$^Q", [ Magic => "\$^Q" ];
-	tokens_are "%^H",  [ Magic => "%^H" ];
-  TODO: {
-		local $TODO =
-		  "GH#478: perl ends a control-character variable after one character";
-		tokens_are "\$^WARNING_BITS",
-		  [ Magic => "\$^W", Word => "ARNING_BITS" ];
-		tokens_are "\@^CAPTURE", [ Magic => "\@^C", Word => "APTURE" ];
-		tokens_are "%^CAPTURE",  [ Magic => "%^C",  Word => "APTURE" ];
-		tokens_are "\@^W",       [ Magic => "\@^W" ];
-		tokens_are "%^W",        [ Magic => "%^W" ];
-		tokens_are "\$^a",       [ Magic => "\$^",  Word   => "a" ];
-		tokens_are "\$^W1",      [ Magic => "\$^W", Number => "1" ];
-	}
+	tokens_are "\$^W",            [ Magic => "\$^W" ];
+	tokens_are "\$^Q",            [ Magic => "\$^Q" ];
+	tokens_are "%^H",             [ Magic => "%^H" ];
+	tokens_are "\$^WARNING_BITS", [ Magic => "\$^W", Word => "ARNING_BITS" ];
+	tokens_are "\@^CAPTURE",      [ Magic => "\@^C", Word => "APTURE" ];
+	tokens_are "%^CAPTURE",       [ Magic => "%^C",  Word => "APTURE" ];
+	tokens_are "\@^W",            [ Magic => "\@^W" ];
+	tokens_are "%^W",             [ Magic => "%^W" ];
+	tokens_are "\$^a",            [ Magic => "\$^",  Word   => "a" ];
+	tokens_are "\$^W1",           [ Magic => "\$^W", Number => "1" ];
 }
 
 sub tokens_are {

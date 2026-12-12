@@ -56,6 +56,14 @@ sub __TOKENIZER__on_char {
 	# $c is the candidate new content
 	my $c = $t->{token}->{content} . substr( $t->{line}, $t->{line_cursor}, 1 );
 
+	if ( $c =~ /^[\$\@%]\^[A-Z_]$/ ) {
+		# Perl ends a caret variable after one character: $^WARNING_BITS is
+		# $^W followed by a bareword, only ${^WARNING_BITS} is one variable.
+		$t->{token}->{content} = $c;
+		$t->{line_cursor}++;
+		return $t->_finalize_token->__TOKENIZER__on_char( $t );
+	}
+
 	# Do a quick first test so we don't have to do more than this one.
 	# All of the tests below match this one, so it should provide a
 	# small speed up. This regex should be updated to match the inside
@@ -116,18 +124,6 @@ sub __TOKENIZER__on_char {
 			return PPI::Token::ArrayIndex->__TOKENIZER__on_char( $t );
 		}
 
-		if ( $c =~ /^\$\^\w+$/o ) {
-			# It's an escaped char magic... maybe ( like $^M )
-			my $next = substr( $t->{line}, $t->{line_cursor}+1, 1 ); # Peek ahead
-			if ($MAGIC{$c} && (!$next || $next !~ /\w/)) {
-				$t->{token}->{content} = $c;
-				$t->{line_cursor}++;
-			} else {
-				# Maybe it's a long magic variable like $^WIDE_SYSTEM_CALLS
-				return 1;
-			}
-		}
-
 		if ( $c =~ /^\$\#\{/ ) {
 			# The $# is actually a cast, and { is its block
 			# Add the current token as the cast...
@@ -136,18 +132,6 @@ sub __TOKENIZER__on_char {
 
 			# ... and create a new token for the block
 			return $t->_new_token( 'Structure', '{' );
-		}
-	} elsif ($c =~ /^%\^/) {
-		return 1 if $c eq '%^';
-		# It's an escaped char magic... maybe ( like %^H )
-		if ($MAGIC{$c}) {
-			$t->{token}->{content} = $c;
-			$t->{line_cursor}++;
-		} else {
-			# Back off, treat '%' as an operator
-			chop $t->{token}->{content};
-			bless $t->{token}, $t->{class} = 'PPI::Token::Operator';
-			$t->{line_cursor}--;
 		}
 	}
 

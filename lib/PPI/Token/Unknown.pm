@@ -166,7 +166,7 @@ sub __TOKENIZER__on_char {
 			return $t->_finalize_token->__TOKENIZER__on_char($t);
 		}
 
-		if ( $MAGIC{ $c . $char } ) {
+		if ( $MAGIC{ $c . $char } or $self->_caret_variable_follows($t) ) {
 			# Magic variable
 			$t->{class} = $t->{token}->set_class( 'Magic' );
 			return 1;
@@ -218,7 +218,7 @@ sub __TOKENIZER__on_char {
 		}
 
 		# Is it a magic variable?
-		if ( $char eq '^' || $MAGIC{ $c . $char } ) {
+		if ( $MAGIC{ $c . $char } or $self->_caret_variable_follows($t) ) {
 			$t->{class} = $t->{token}->set_class( 'Magic' );
 			return 1;
 		}
@@ -423,6 +423,11 @@ sub _cast_or_op {
 	return 'Cast' if !$token || $token->content ne '->';
 
 	return 'Operator';
+}
+
+sub _caret_variable_follows {
+	my ( $self, $t ) = @_;
+	return substr( $t->{line}, $t->{line_cursor}, 2 ) =~ /^\^[A-Z_]/;
 }
 
 # Are we at a location where a ':' would indicate a subroutine attribute

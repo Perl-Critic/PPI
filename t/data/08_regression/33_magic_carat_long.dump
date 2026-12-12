@@ -1,6 +1,7 @@
 PPI::Document
   PPI::Statement
-    PPI::Token::Magic  	'$^WIDE_SYSTEM_CALLS'
+    PPI::Token::Magic  	'$^W'
+    PPI::Token::Word  	'IDE_SYSTEM_CALLS'
     PPI::Token::Whitespace  	' '
     PPI::Token::Operator  	'='
     PPI::Token::Whitespace  	' '

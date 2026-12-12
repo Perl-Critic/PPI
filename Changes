@@ -9,6 +9,8 @@ Revision history for Perl extension PPI
 	- PPI::Normal->register now also rejects an invalid layer for a
 	  function that is already registered
 	- parse ~.= as ~. and =, as perl has no ~.= operator
+	- parse caret variables like $^W, @^W and %^W as perl does, ending
+	  them after one character (GH#478)
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
