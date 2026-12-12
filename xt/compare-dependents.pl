@@ -1,6 +1,8 @@
 use strictures 2;
 use experimental qw( signatures postderef );
-use IO::All;
+use FindBin '$Bin';
+use lib $Bin;
+use DepReqs::Status 'read_status';
 
 =head1 NAME
 
@@ -24,18 +26,6 @@ C<MISSING>.
 my ( $base_file, $branch_file ) = @ARGV;
 die "usage: $0 <base status.txt> <branch status.txt>\n"
   if not $base_file or not $branch_file;
-
-sub dist_name ($base_id) { $base_id =~ s/-v?[\d._]+(?:-TRIAL)?$//r }
-
-sub read_status ($file) {
-    my %status;
-    for my $line ( io($file)->chomp->slurp ) {
-        next unless    #
-          my ( $status, $id ) = $line =~ /^(\w+)(?: \(TODO.*?\))?: (\S+)/;
-        $status{ dist_name($id) } = $status;
-    }
-    return \%status;
-}
 
 my ( $base, $branch ) = map read_status($_), $base_file, $branch_file;
 my %all = map +( $_ => 1 ), keys $base->%*, keys $branch->%*;
