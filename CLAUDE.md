@@ -23,7 +23,7 @@ dzil authordeps --missing | cpanm
 dzil listdeps --missing --author | cpanm
 ```
 
-CI tests across Perl 5.8 through 5.38 on Ubuntu, macOS, and Windows.
+CI tests every perl from 5.8 up (Windows from 5.14), as listed by perl-actions/perl-versions.
 
 ## Architecture
 
