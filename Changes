@@ -1,6 +1,10 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- PPI::Normal->register no longer skips the functions listed after
+	  one that is already registered
+	- PPI::Normal->register now also rejects an invalid layer for a
+	  function that is already registered
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
