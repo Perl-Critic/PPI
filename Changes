@@ -1,6 +1,8 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- fail parse on references to undef or to another reference again,
+	  as before 1.286 (GH#481)
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on

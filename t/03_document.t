@@ -81,13 +81,11 @@ DOUBLE_REF: {
 }
 
 REF_TO_ARRAY_REF: {
-	local $TODO = "array references are parsed as a string";
 	is( PPI::Document->new( \["3"] ), undef, "reference to an array reference fails" );
 	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
 }
 
 REF_TO_UNDEF: {
-	local $TODO = "undef is parsed as an empty document";
 	is( PPI::Document->new( \undef ), undef, "reference to undef fails" );
 	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
 }

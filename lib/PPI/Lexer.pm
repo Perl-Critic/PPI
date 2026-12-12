@@ -156,7 +156,12 @@ Returns a L<PPI::Document> object, or C<undef> on error.
 
 =cut
 
-sub lex_source { shift->_lex_input( \shift, @_ ) }
+sub lex_source {
+	my ( $self, $source, %args ) = @_;
+	return $self->_error("Did not pass a string to PPI::Lexer::lex_source")
+	  if not defined $source or ref $source;
+	return $self->_lex_input( \$source, %args );
+}
 
 sub _lex_input {
 	my ( $self, $input, %args ) = @_;
