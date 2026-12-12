@@ -5,6 +5,7 @@ use 5.020;
 use strictures 2;
 use experimental qw( signatures postderef );
 
+use CPAN::DistnameInfo;
 use Exporter 'import';
 use IO::All;
 
@@ -39,6 +40,9 @@ sub read_status ($file) {
 	return \%status;
 }
 
-sub dist_name ($base_id) { $base_id =~ s/-v?[\d._]+(?:-TRIAL)?$//r }
+# Takes module names as well, because the lines of dists that aren't on CPAN
+# have those instead of the dist and its version
+sub dist_name ($id)    #
+{ CPAN::DistnameInfo->new( ( $id =~ s/::/-/gr ) . ".tar.gz" )->dist }
 
 1;
