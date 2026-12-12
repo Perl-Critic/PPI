@@ -60,6 +60,7 @@ jobs:
     needs: [perl-versions, build-job]
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         perl-version: ${{ fromJSON(needs.perl-versions.outputs.versions-perl) }}
     steps: &test-steps
@@ -75,7 +76,7 @@ jobs:
 
   macos-test-job:
     name: Perl ${{ matrix.perl-version }} on macos-latest
-    needs: [perl-versions, ubuntu-test-job]
+    needs: [perl-versions, build-job]
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -85,9 +86,10 @@ jobs:
 
   windows-test-job:
     name: Perl ${{ matrix.perl-version }} on windows-latest
-    needs: [perl-versions, ubuntu-test-job]
+    needs: [perl-versions, build-job]
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         perl-version: ${{ fromJSON(needs.perl-versions.outputs.versions-windows) }}
     steps: *test-steps
