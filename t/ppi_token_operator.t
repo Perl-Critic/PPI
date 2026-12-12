@@ -4,9 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3073 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3177 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
+use PPI::Test::Tree qw( test_statement );
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
 use Helper 'safe_new';
 
@@ -690,10 +691,20 @@ OPERATOR_FAT_COMMA: {
 }
 
 OPERATORS_PLUS_MINUS: {
+    # A closing ) or ] ends a term, and so does a number of any kind, so
+    # the - after it is the subtraction operator, not part of a number.
     my @operands = (
-         '1',   '2',
-         '1',  '(2)',
-        '(1)', '(2)'
+         '1',     '2',
+         '1',    '(2)',
+        '(1)',   '(2)',
+        '(1)',    '2',
+        '(1)',   'length',
+        '$x[1]', '2',
+        '1.5',   '2',
+        '1e3',   '2',
+        '0x10',  '2',
+        '010',   '2',
+        '0b1',   '2',
     );
 
     for my $op (qw/- +/) {
@@ -708,23 +719,231 @@ OPERATORS_PLUS_MINUS: {
         }
     }
 
-    # Add "'(1)', '2'" into operands once TODO is resolved.
-    {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '+';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
+    # The full trees of the subtractions that were lexed as negative numbers.
+    test_statement '$x[1]-2', q{
+        Token::Symbol              $x
+        Structure::Subscript
+            Token::Structure           [
+            Statement::Expression
+                Token::Number              1
+            Token::Structure           ]
+        Token::Operator                -
+        Token::Number                  2
+    };
+    test_statement '1.5-2', q{
+        Token::Number::Float  1.5
+        Token::Operator           -
+        Token::Number             2
+    };
+    test_statement '1e3-2', q{
+        Token::Number::Exp  1e3
+        Token::Operator         -
+        Token::Number           2
+    };
+    test_statement '0x10-2', q{
+        Token::Number::Hex  0x10
+        Token::Operator         -
+        Token::Number           2
+    };
+    test_statement '010-2', q{
+        Token::Number::Octal  010
+        Token::Operator           -
+        Token::Number             2
+    };
+    test_statement '0b1-2', q{
+        Token::Number::Binary  0b1
+        Token::Operator            -
+        Token::Number              2
+    };
+    test_statement '(1)-length', q{
+        Structure::List
+            Token::Structure           (
+            Statement::Expression
+                Token::Number              1
+            Token::Structure           )
+        Token::Operator                -
+        Token::Word                    length
+    };
+}
 
-    TODO: {
-        my ( $a, $b ) = ( '(1)', '2' );
-        my $op = '-';
-        my $code = "${a}${op}${b}";
-        my $doc  = safe_new \$code;
-        my $ops = $doc->find('Token::Operator');
-        local $TODO = "(1)-2 not parsed correctly";
-        is( ref $ops, 'ARRAY', "found operator $op" );
-    }
+LOGICAL_XOR: {
+    # perl 5.40: $a ^^ $b is the logical exclusive or (its assigning form ^^=
+    # came in perl 5.42)
+    test_statement 'my $r = $a ^^ $b;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $a
+            Token::Operator           ^^
+            Token::Symbol             $b
+            Token::Structure          ;
+    };
+}
+
+TERM_INITIAL_COMPLEMENTS: {
+    # Where a term is expected, ~~ is two bitwise complements -- the
+    # "numify" idiom: perl -e '$y = "3"; print ~~$y' prints 3.  Where an
+    # operator is expected it is the smart match.
+    test_statement 'is(~~$y, 3);', q{
+        Token::Word                is
+        Structure::List
+            Token::Structure           (
+            Statement::Expression
+                Token::Operator            ~
+                Token::Operator            ~
+                Token::Symbol              $y
+                Token::Operator            ,
+                Token::Number              3
+            Token::Structure           )
+        Token::Structure               ;
+    };
+    test_statement 'my $v = $a[~~2];', q{
+        Statement::Variable
+            Token::Word                    my
+            Token::Symbol                      $v
+            Token::Operator                    =
+            Token::Symbol                      $a
+            Structure::Subscript
+                Token::Structure               [
+                Statement::Expression
+                    Token::Operator                ~
+                    Token::Operator                ~
+                    Token::Number                  2
+                Token::Structure               ]
+            Token::Structure                   ;
+    };
+    test_statement 'my $r = $x ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $x
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+    test_statement 'my $r = (/X/ ~~ @a);', q{
+        Statement::Variable
+            Token::Word                       my
+            Token::Symbol                         $r
+            Token::Operator                       =
+            Structure::List
+                Token::Structure                  (
+                Statement::Expression
+                    Token::Regexp::Match              /X/
+                    Token::Operator                   ~~
+                    Token::Symbol                     @a
+                Token::Structure                  )
+            Token::Structure                      ;
+    };
+    test_statement 'my $r = $o->name ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Symbol             $o
+            Token::Operator           ->
+            Token::Word               name
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+
+    # After a builtin that takes an operand, a term is expected too
+    # (print ~~$y numifies $y); after one that takes none (time,
+    # wantarray) the ~~ is the smart match.
+    test_statement 'print ~~$y;', q{
+        Token::Word       print
+        Token::Operator       ~
+        Token::Operator       ~
+        Token::Symbol         $y
+        Token::Structure      ;
+    };
+    test_statement 'return ~~@a;', q{
+        Statement::Break
+            Token::Word           return
+            Token::Operator           ~
+            Token::Operator           ~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+    test_statement 'my $r = time ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Word               time
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+    test_statement 'my $r = wantarray ~~ @a;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $r
+            Token::Operator           =
+            Token::Word               wantarray
+            Token::Operator           ~~
+            Token::Symbol             @a
+            Token::Structure          ;
+    };
+}
+
+DOT_DIGIT_AFTER_A_TERM: {
+    # After a term, .2 is the concatenation operator and the number 2:
+    # perl -e '$_ = 1; print $_.2' prints 12.  Where a term is expected
+    # .5 is the number 0.5.
+    test_statement 'my $x = $_.2;', q{
+        Statement::Variable
+            Token::Word           my
+            Token::Symbol             $x
+            Token::Operator           =
+            Token::Magic              $_
+            Token::Operator           .
+            Token::Number             2
+            Token::Structure          ;
+    };
+    test_statement 'my $z = $y[$i].3;', q{
+        Statement::Variable
+            Token::Word                    my
+            Token::Symbol                      $z
+            Token::Operator                    =
+            Token::Symbol                      $y
+            Structure::Subscript
+                Token::Structure               [
+                Statement::Expression
+                    Token::Symbol                  $i
+                Token::Structure               ]
+            Token::Operator                    .
+            Token::Number                      3
+            Token::Structure                   ;
+    };
+    test_statement 'my $s = "a".5;', q{
+        Statement::Variable
+            Token::Word               my
+            Token::Symbol                 $s
+            Token::Operator               =
+            Token::Quote::Double          "a"
+            Token::Operator               .
+            Token::Number                 5
+            Token::Structure              ;
+    };
+    test_statement 'my $x = .5;', q{
+        Statement::Variable
+            Token::Word               my
+            Token::Symbol                 $x
+            Token::Operator               =
+            Token::Number::Float          .5
+            Token::Structure              ;
+    };
+
+    # A scalar filehandle is not a term: perl -e 'print $fh .5' writes 0.5
+    # to $fh (space before the ., none after it), as print $fh %h does.
+    test_statement 'print $fh .5;', q{
+        Token::Word           print
+        Token::Symbol             $fh
+        Token::Number::Float      .5
+        Token::Structure          ;
+    };
 }

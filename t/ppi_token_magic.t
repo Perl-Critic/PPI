@@ -4,9 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 39 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 42 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
+use PPI::Test::Tree qw( test_statement );
 use Helper 'safe_new';
 
 
@@ -45,4 +46,45 @@ END_PERL
 		isa_ok( $token, "PPI::Token::$class" );
 		is( $token->symbol, $name, $remk || "The symbol is $name" );
 	}
+}
+
+PUNCTUATION_ARRAY: {
+	# Every punctuation variable name is an array name too: perl -e
+	# '@? = (1,2); print scalar(@?)' prints 2.
+	test_statement '@? = (1,2);', q{
+		Token::Magic               @?
+		Token::Operator                =
+		Structure::List
+		    Token::Structure           (
+		    Statement::Expression
+		        Token::Number              1
+		        Token::Operator            ,
+		        Token::Number              2
+		    Token::Structure           )
+		Token::Structure               ;
+	};
+}
+
+TRIPLE_DOLLAR: {
+	test_statement 'my $x = $$$a;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $x
+		    Token::Operator           =
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Symbol             $a
+		    Token::Structure          ;
+	};
+	test_statement 'my $y = $$$$b;', q{
+		Statement::Variable
+		    Token::Word           my
+		    Token::Symbol             $y
+		    Token::Operator           =
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Cast               $
+		    Token::Symbol             $b
+		    Token::Structure          ;
+	};
 }

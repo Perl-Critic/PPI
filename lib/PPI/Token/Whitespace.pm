@@ -131,20 +131,25 @@ my %CLASSMAP = (
 	32       => 'Whitespace',             # A normal space
 );
 
-# Words (functions and keywords) after which a following / is
-# almost certainly going to be a regex
-my %MATCHWORD = map { $_ => 1 } qw{
-  return
-  split
-  if
-  unless
-  grep
-  map
+# The builtins after which perl reads // as the defined-or although it
+# expects a term (toke.c UNIDOR: PL_expect = XTERMORDORDOR), so that
+# my $x = shift // 7 works.  After every other builtin that takes an
+# operand a // is an empty match (split //, $s).
+my %UNIDOR = map { $_ => 1 } qw{
+  getc pop pos readline readlink readpipe shift undef umask
 };
 
 sub __TOKENIZER__on_line_start {
 	my $t    = $_[1];
 	my $line = $t->{line};
+
+	# The body of a format starts on the line after its header
+	# (PPI::Tokenizer::_format_declaration), whatever the line holds
+	if ( delete $t->{format_pending} ) {
+		delete @$t{qw( format_args format_braces )};
+		$t->_new_token( 'Format', '' );
+		return PPI::Token::Format->__TOKENIZER__on_line_start( $t );
+	}
 
 	# Can we classify the entire line in one go
 	if ( $line =~ /^\s*$/ ) {
@@ -191,6 +196,19 @@ sub __TOKENIZER__on_line_start {
 	1;
 }
 
+# Is the ' at the cursor the start of a sub's NAME (sub 'Hello'_he_said)?
+# Only right after the word sub (not a method named sub), and only when a
+# whole name follows: the separator, then a word, and more parts.
+sub __sub_name_expected {
+	my $t = shift;
+	pos $t->{line} = $t->{line_cursor};
+	return 0 if $t->{line} !~ m/\G'(?!\d)\w/gc;
+	my ( $prev, $before ) = $t->_previous_significant_tokens(2);
+	return 0 if !$prev or !$prev->isa('PPI::Token::Word') or $prev->content ne 'sub';
+	return 0 if $before and $before->isa('PPI::Token::Operator') and $before->content eq '->';
+	return 1;
+}
+
 sub __TOKENIZER__on_char {
 	my $t    = $_[1];
 	my $c = substr $t->{line}, $t->{line_cursor}, 1;
@@ -198,6 +216,12 @@ sub __TOKENIZER__on_char {
 
 	# Do we definitely know what something is?
 	return $COMMITMAP{$char}->__TOKENIZER__commit($t) if $COMMITMAP{$char};
+
+	# A sub's name may open with the old package separator ':
+	# sub 'Hello'_he_said is sub main'Hello'_he_said (perl reads a name
+	# after sub, toke.c yyl_sub, and ' separates its parts).
+	return 'PPI::Token::Word'->__TOKENIZER__commit_quoted_name($t)
+	  if $char == 39 and __sub_name_expected($t);
 
 	# Handle the simple option first
 	return $CLASSMAP{$char} if $CLASSMAP{$char};
@@ -233,6 +257,8 @@ sub __TOKENIZER__on_char {
 				not $p2
 				or
 				$p2->isa('PPI::Token::Structure')
+				or
+				$p2->isa('PPI::Token::Format')   # a statement starts after a format body
 				or (
 					$p2->isa('PPI::Token::Whitespace')
 					and
@@ -270,18 +296,39 @@ sub __TOKENIZER__on_char {
 		# Do some context stuff to guess which.
 		my $prev = $t->_last_significant_token;
 
+		# In the filehandle slot of print $fh LIST (and sort's comparator
+		# slot, sort $by LIST) a < glued to an identifier start opens a
+		# readline (toke.c, case '$': XTERM there): print $fh <DATA>,
+		# sort $by <FH>.  Before a $ or a digit it stays the less-than.
+		return 'QuoteLike::Readline'
+		  if $prev and $prev->isa('PPI::Token::Symbol')
+		  and $t->_after_scalar_filehandle
+		  and substr( $t->{line}, $t->{line_cursor} + 1, 1 ) =~ /\A[A-Za-z_]\z/
+		  and _closed_angle($t);
+
 		# The most common group of less-thans are used like
 		# $foo < $bar
 		# 1 < $bar
 		# $#foo < $bar
 		return 'Operator' if $prev and $prev->isa('PPI::Token::Symbol');
 		return 'Operator' if $prev and $prev->isa('PPI::Token::Magic');
-		return 'Operator' if $prev and $prev->isa('PPI::Token::Number');
+		return 'Operator' if $prev and $prev->isa('PPI::Token::Number')
+		  and !$t->_term_expected;   # use Mod 1.2 <a b>: the import list
 		return 'Operator' if $prev and $prev->isa('PPI::Token::ArrayIndex');
 
 		# If it is <<... it's a here-doc instead
 		my $next_char = substr( $t->{line}, $t->{line_cursor} + 1, 2 );
 		return 'Operator' if $next_char =~ /<[^>]/;
+
+		# Where perl expects a term -- after an operator, and after a
+		# builtin that takes an operand: print <FH>, sort <*.pl>,
+		# return <$fh>, $s .= <STDIN> -- a closed <...> is a readline or a
+		# glob, whatever it holds (toke.c yyl_leftpointy: PL_expect is not
+		# XOPERATOR).  A block's } is decided below.
+		return 'QuoteLike::Readline'
+		  if _closed_angle($t)
+		  and not ( $prev and $prev->isa('PPI::Token::Structure') and $prev->content eq '}' )
+		  and $t->_term_expected;
 
 		return 'Operator' if not $prev;
 
@@ -305,6 +352,14 @@ sub __TOKENIZER__on_char {
 				# Almost definitely readline
 				return 'QuoteLike::Readline';
 			}
+
+			# After the } of a block that opens a statement or follows a
+			# word (map { ... } <op/*>, grep { ... } <$fh>) perl expects a
+			# term, so a closed <...> is a readline or a glob, whatever it
+			# holds.  After a subscript's } the < compares.
+			return 'QuoteLike::Readline'
+			  if _closed_angle($t)
+			  and $t->_after_statement_block;
 		}
 
 		# Otherwise, we guess operator, which has been the default up
@@ -331,10 +386,18 @@ sub __TOKENIZER__on_char {
 		# .. - The second condition in a flip flop
 		# =~ - A bound regex
 		# !~ - Ditto
+		# But after a postfix ++ or -- a term has ended: $i++ / 2 divides
+		return 'Operator' if $prev->isa('PPI::Token::Operator') and $t->_after_term;
 		return 'Regexp::Match' if $prev->isa('PPI::Token::Operator');
 
-		# After a symbol
-		return 'Operator' if $prev->isa('PPI::Token::Symbol');
+		# After a symbol a term has ended -- except in the filehandle slot
+		# of print $fh LIST, where a / with no space, = or / after it
+		# starts the list (toke.c, case '$': print $fh /.../)
+		if ( $prev->isa('PPI::Token::Symbol') ) {
+			return 'Operator' if !$t->_after_scalar_filehandle;
+			return substr( $t->{line}, $t->{line_cursor} + 1, 1 ) =~ m{\A[^\s=/]\z}
+				? 'Regexp::Match' : 'Operator';
+		}
 		if ( $prec eq ']' and $prev->isa('PPI::Token::Structure') ) {
 			return 'Operator';
 		}
@@ -342,26 +405,34 @@ sub __TOKENIZER__on_char {
 		# After another number
 		return 'Operator' if $prev->isa('PPI::Token::Number');
 
-		# After going into scope/brackets
-		if (
-			$prev->isa('PPI::Token::Structure')
-			and (
-				$prec eq '('
-				or
-				$prec eq '{'
-				or
-				$prec eq ';'
-			)
-		) {
-			return 'Regexp::Match';
-		}
+		# After an opening bracket or a ; perl expects a term -- the first
+		# element of a list, of an anonymous array or hash, a subscript's
+		# index, a statement -- and a / starts a match there: ( /x/ ),
+		# [ /b/g ], $a[ /x/ ? 0 : 1 ], { /x/ and ... }.  _term_expected
+		# answers it with the < arm's table; a block's } is decided below.
+		return 'Regexp::Match'
+			if $prev->isa('PPI::Token::Structure') and $prec ne '}'
+			and $t->_term_expected;
 
-		# Functions and keywords
-		if (
-			$MATCHWORD{$prec}
-			and
-			$prev->isa('PPI::Token::Word')
-		) {
+		# After the body of a format a statement starts
+		return 'Regexp::Match' if $prev->isa('PPI::Token::Format');
+
+		# After the } of a block that opens a statement or follows a word
+		# (BEGIN { } /x/, grep { } /x/), a term starts
+		return 'Regexp::Match' if $t->_after_statement_block;
+
+		# After a builtin that takes an operand perl expects a term, and a
+		# / starts a match (toke.c yyl_slash: scan_pat where PL_expect is
+		# not XOPERATOR) -- print /x/, 1 while /x/g, sin /;/, split /,/.
+		# Except a // after a builtin whose operand may be left out:
+		# perl expects a term or the defined-or there (XTERMORDORDOR,
+		# toke.c UNIDOR), so my $x = shift // 7 is the defined-or.  After
+		# a method name, a builtin that takes no operand (time / 2) or a
+		# user's word _term_expected says no, and the / divides.
+		if ( $prev->isa('PPI::Token::Word') and $t->_term_expected ) {
+			( my $word = $prec ) =~ s/^CORE:://;
+			return 'Operator' if $UNIDOR{$word}
+				and substr( $t->{line}, $t->{line_cursor} + 1, 1 ) eq '/';
 			return 'Regexp::Match';
 		}
 
@@ -386,10 +457,13 @@ sub __TOKENIZER__on_char {
 		# assumes we have a complete 'x' token, but we don't
 		# yet.  We may need to split this x character apart from
 		# what follows it.
-		if ( $t->_current_x_is_operator ) {
+		pos $t->{line} = $t->{line_cursor} + 1;
+		if ( $t->_current_x_is_operator( scalar $t->{line} =~ m/\G\d/ ) ) {
 			pos $t->{line} = $t->{line_cursor} + 1;
 			return 'Operator' if $t->{line} =~ m/\G(?:
 				\d  # x op with no whitespace e.g. 'x3'
+				(?!\w*\s*\()  # but not a call, x3(): a number is
+				              # never followed by an opening paren
 				|
 				(?!(  # negative lookahead
 					=>  # not on left of fat comma
@@ -408,7 +482,7 @@ sub __TOKENIZER__on_char {
 	} elsif ( $char == 45 ) { # $char eq '-'
 		# Look for an obvious operator operand context
 		my $context = $t->_opcontext;
-		if ( $context eq 'operator' ) {
+		if ( $context eq 'operator' and !$t->_minus_starts_term ) {
 			return 'Operator';
 		} else {
 			# More logic needed
@@ -424,6 +498,16 @@ sub __TOKENIZER__on_char {
 	# All the whitespaces are covered, so what to do
 	### For now, die
 	PPI::Exception->throw("Encountered unexpected character '$char'");
+}
+
+# True when the < at the tokenizer's cursor is closed by a > later on the
+# line: <>, or a < whose next character is not <, > or = (perl's
+# scan_inputsymbol reads to the first >, so whitespace inside counts as
+# any other character: < a b > is glob(" a b "), the words a and b).
+sub _closed_angle {
+	my $t = shift;
+	pos $t->{line} = $t->{line_cursor};
+	return $t->{line} =~ m/\G<(?:>|[^<>=][^<>]*>)/gc;
 }
 
 sub __TOKENIZER__on_line_end {

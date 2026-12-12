@@ -41,7 +41,7 @@ L<PPI::Token> and L<PPI::Element> classes.
 
 use strict;
 use PPI::Token ();
-use PPI::Singletons '%OPERATOR';
+use PPI::Singletons qw' %OPERATOR ';
 
 our $VERSION = '1.293';
 
@@ -65,19 +65,31 @@ sub __TOKENIZER__on_char {
 		$content . substr( $t->{line}, $t->{line_cursor}, 4 - length($content) ) eq '<<>>') {
 		return 1;
 	}
+	# Where a term is expected, ~~ is two bitwise complements (~~$y), not
+	# the smart match.
+	if ( $content eq '~' and $char eq '~' and $t->_term_expected ) {
+		return $t->_finalize_token->__TOKENIZER__on_char( $t );
+	}
 	return 1 if $OPERATOR{ $content . $char };
 
 	# Handle the special case of a .1234 decimal number
 	if ( $content eq '.' ) {
-		if ( $char =~ /^[0-9]$/ ) {
+		# .5 is a number only in TERM position; after a term ($x.2, $h{a}.2,
+		# $o->name.2) it is the concatenation operator
+		if ( $char =~ /^[0-9]$/ and !$t->_after_term ) {
 			# This is a decimal number
 			$t->{class} = $t->{token}->set_class('Number::Float');
 			return $t->{class}->__TOKENIZER__on_char( $t );
 		}
 	}
 
-	# Handle the special case if we might be a here-doc
-	if ( $content eq '<<' ) {
+	# Handle the special case if we might be a here-doc.  A here-doc
+	# starts only where a term is expected: after a term, <<NAME is the
+	# left shift by a call of NAME (1<<index($s, $c), $x<<CONST; toke.c
+	# yyl_leftpointy: under XOPERATOR << is SHop).  _after_term keeps
+	# print $fh <<EOT a here-doc.  A quoted terminator after a term
+	# (1 << "EOT", which no real program writes) keeps the here-doc.
+	if ( $content eq '<<' and !( $char =~ /\A(?!\d)\w\z/ and $t->_after_term ) ) {
 		pos $t->{line} = $t->{line_cursor};
 		# Either <<FOO  or << 'FOO'  or <<\FOO  or
 		#        <<~FOO or <<~ 'FOO' or <<~\FOO

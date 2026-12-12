@@ -105,6 +105,36 @@ my $doc = safe_new \"my \$x = 1;";
 - `safe_new` creates a `PPI::Document` and fails the test if parsing errors
 - `check_with` creates a doc and stores it in `$_` for quick assertions
 
+### Parse tree tests
+
+To test how a snippet parses, use `test_document` and `test_statement` from `PPI::Test::Tree` (`t/lib/PPI/Test/Tree.pm`, whose POD describes the tree format). Call them without parens:
+
+```perl
+use PPI::Test::Tree qw( test_document test_statement );
+
+TODO: {
+	local $TODO = 'PCL §1: $${$ref} tokenized as $$ + a Subscript';
+	test_statement '$${$ref}', q{
+		Token::Cast            $
+		Token::Cast                $
+		Structure::Block
+		    Token::Structure       {
+		    Statement
+		        Token::Symbol          $ref
+		    Token::Structure       }
+	};
+}
+```
+
+- Assert the whole correct tree, never only that a wrong token is absent: a test for absence also passes on every other misparse.
+- Don't type trees by hand. Write the call with a tree holding just its first line at the right indentation, run the test, and paste the tree printed under `got:`. It is already laid out, and indented by the margin of the tree you gave.
+- Then check every line of it against how perl reads the code, for example with `perl -MO=Deparse` or `B::Concise`. A pasted tree is only what PPI does now, which is wrong in a TODO case. If a later commit fixes the case, take the tree from that commit; otherwise correct it by hand.
+- Check snippets on the perl version a report names, and on others. If perl versions read a snippet differently, don't pick one: ask the maintainer, who decides whether PPI can tell the cases apart or a default has to be set.
+- Write code and tree as multi-line strings: `q{ … }`, or `qq{ … }` with `$` and `@` escaped where a value is interpolated. The tree sits one indentation level below the line that calls it, and the closing `}` at that line's indentation. Code that starts with a line break is unindented like `<<~`; one-line code stays a plain string. Use a heredoc only when no delimiter reproduces the text.
+- Write cases that only differ in their data as separate calls, so a failure names its own line and a breakpoint can go on it. Loop only where a value is interpolated into the code and tree.
+- Each call also checks that the document serializes back to the code, so the round trip needs no test of its own. Content a plain tree line can't hold (a line break, a tab, a non-ASCII character, or whitespace at either end) is written as a double-quoted string after a colon, as in `Token::Symbol:  "\$\x{ff38}"`.
+- perltidy doesn't change string contents, so trees survive it. When it would push a long `$TODO` label to column 0, put the label on its own line after `local $TODO =`, and split it into `.`-joined pieces only if it doesn't fit there.
+
 ### `.proverc`
 
 Configured with `--state=hot,slow,save -j 9 --recurse -l t` — runs slow tests first, 9 parallel jobs.
