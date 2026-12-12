@@ -26,7 +26,7 @@ jobs:
     container:
       image: perldocker/perl-tester:5.36
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: install action prereqs
         run: cpm install -g IO::Socket::SSL IO::All strictures Devel::Confess GitHub::Actions Dist::Metadata
       - name: list dependents
@@ -56,8 +56,8 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         id: ppi
         with:
           ref: ${{ inputs.ppi_ref || github.sha }}
