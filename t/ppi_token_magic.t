@@ -4,10 +4,12 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 39 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 69 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
+
+sub tokens_are;
 
 
 __TOKENIZER_ON_CHAR: {
@@ -45,4 +47,32 @@ END_PERL
 		isa_ok( $token, "PPI::Token::$class" );
 		is( $token->symbol, $name, $remk || "The symbol is $name" );
 	}
+}
+
+CARET_VARIABLES: {
+	tokens_are "\$^W", [ Magic => "\$^W" ];
+	tokens_are "\$^Q", [ Magic => "\$^Q" ];
+	tokens_are "%^H",  [ Magic => "%^H" ];
+  TODO: {
+		local $TODO =
+		  "GH#478: perl ends a control-character variable after one character";
+		tokens_are "\$^WARNING_BITS",
+		  [ Magic => "\$^W", Word => "ARNING_BITS" ];
+		tokens_are "\@^CAPTURE", [ Magic => "\@^C", Word => "APTURE" ];
+		tokens_are "%^CAPTURE",  [ Magic => "%^C",  Word => "APTURE" ];
+		tokens_are "\@^W",       [ Magic => "\@^W" ];
+		tokens_are "%^W",        [ Magic => "%^W" ];
+		tokens_are "\$^a",       [ Magic => "\$^",  Word   => "a" ];
+		tokens_are "\$^W1",      [ Magic => "\$^W", Number => "1" ];
+	}
+}
+
+sub tokens_are {
+	my ( $code, $expected ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my @got =
+	  map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ), $document->tokens;
+	is_deeply \@got, $expected, $code;
+	return;
 }
