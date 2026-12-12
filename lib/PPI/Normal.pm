@@ -66,29 +66,22 @@ Provide a set of key/value pairs, where the key is the full name of the
 function (in string form), and the value is the layer (see description
 of the layers above) in which it should be run.
 
-Returns true if all functions are registered, or C<undef> on error.
+Functions that are already registered keep their layer and are skipped.
+
+Returns true, or dies if a function name or layer is invalid.
 
 =cut
 
 sub register {
 	my $class = shift;
 	while ( @_ ) {
-		# Check the function
-		my $function = shift;
+		my ( $function, $layer ) = splice @_, 0, 2;
 		defined $function and !ref $function and defined &{$function}
 			or Carp::croak("Bad function name provided to PPI::Normal");
-
-		# Has it already been added?
-		if ( List::Util::any { $_ eq $function } map @{$_}, values %LAYER ) {
-			return 1;
-		}
-
-		# Check the layer to add it to
-		my $layer = shift;
 		defined $layer and $layer =~ /^(?:1|2)$/
 			or Carp::croak("Bad layer provided to PPI::Normal");
 
-		# Add to the layer data store
+		next if List::Util::any { $_ eq $function } map @{$_}, values %LAYER;
 		push @{ $LAYER{$layer} }, $function;
 	}
 

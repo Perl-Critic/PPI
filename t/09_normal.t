@@ -5,7 +5,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 28 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 34 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %LAYER );
@@ -57,6 +57,20 @@ NO_DOUBLE_REG: {
 	my $size = @{ $LAYER{2} };
 	ok( PPI::Normal->register( "main::just_a_test_sub", 2 ), "can add subs again" );
 	is scalar @{ $LAYER{2} }, $size, "but sub isn't added twice";
+}
+
+REGISTERS_PAST_A_DUPLICATE: {
+	sub registered_after_a_duplicate { 1 }
+	ok( PPI::Normal->register( "main::just_a_test_sub", 2, "main::registered_after_a_duplicate", 2 ),
+		"can add subs after one that is already registered" );
+	is $LAYER{2}[-1], "main::registered_after_a_duplicate", "and the later sub gets added";
+}
+
+DUPLICATES_KEEP_THEIR_LAYER: {
+	ok( PPI::Normal->register( "main::just_a_test_sub", 1 ), "can add a sub again in another layer" );
+	ok !grep( { $_ eq "main::just_a_test_sub" } @{ $LAYER{1} } ), "but it stays in its first layer";
+	ok !eval { PPI::Normal->register( "main::just_a_test_sub", 3 ); 1 }, "bad layers are rejected for registered subs too";
+	like $@, qr/^Bad layer provided to PPI::Normal/, "registered sub with a bad layer gets the usual error";
 }
 
 REJECTS_REFERENCES: {
