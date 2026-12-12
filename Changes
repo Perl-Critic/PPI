@@ -4,6 +4,10 @@ Revision history for Perl extension PPI
 	- fail parse on references to undef or to another reference again,
 	  as before 1.286 (GH#481)
 	- load files named 0 again, as before 1.286
+	- PPI::Normal->register no longer skips the functions listed after
+	  one that is already registered (GH#474)
+	- PPI::Normal->register now also rejects an invalid layer for a
+	  function that is already registered
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
