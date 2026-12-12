@@ -65,12 +65,8 @@ REGISTERS_PAST_A_DUPLICATE: {
 		"main::just_a_test_sub", 2, "main::registered_after_a_duplicate", 2
 	  ),
 	  "can add subs after one that is already registered";
-  TODO: {
-		local $TODO =
-		  "register stops at the first sub that is already registered";
-		is $LAYER{2}[-1], "main::registered_after_a_duplicate",
-		  "and the later sub gets added";
-	}
+	is $LAYER{2}[-1], "main::registered_after_a_duplicate",
+	  "and the later sub gets added";
 }
 
 DUPLICATES_KEEP_THEIR_LAYER: {
@@ -78,14 +74,10 @@ DUPLICATES_KEEP_THEIR_LAYER: {
 	  "registering a sub again with another layer succeeds";
 	ok !grep( $_ eq "main::just_a_test_sub", @{ $LAYER{1} } ),
 	  "but it stays in its first layer";
-  TODO: {
-		local $TODO =
-		  "register returns before checking the layer of a registered sub";
-		ok !eval { PPI::Normal->register( "main::just_a_test_sub", 3 ); 1 },
-		  "bad layers are rejected for registered subs too";
-		like $@, qr/^Bad layer provided to PPI::Normal/,
-		  "registered sub with a bad layer gets the usual error";
-	}
+	ok !eval { PPI::Normal->register( "main::just_a_test_sub", 3 ); 1 },
+	  "bad layers are rejected for registered subs too";
+	like $@, qr/^Bad layer provided to PPI::Normal/,
+	  "registered sub with a bad layer gets the usual error";
 }
 
 TWICE_IN_ONE_CALL: {
