@@ -18,7 +18,6 @@ run();
 
 sub run {
 	$XT = getcwd . "/xt";
-	my $todo = todo "test_shard doesn't exist yet";
 	test_shard_with "nothing fails",
 	  { "Foo-Good" => "PASS", "Foo-Noisy" => "WARN" },
 	  exit_code => 0,

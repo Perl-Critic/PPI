@@ -12,13 +12,17 @@ use List::Util qw( min uniqstr );
 use Time::Piece;
 use Time::Seconds 'ONE_WEEK';
 use IO::Uncompress::Unzip qw( unzip $UnzipError );
-use GitHub::Actions       qw( %github add_to_job_summary );
+use GitHub::Actions;
 use Dist::Metadata;
+use Cwd 'getcwd';
+use DepReqs::Status 'read_status';
 use File::Temp 'tempdir';
 use File::Basename 'basename';
+use IPC::System::Simple 'capturex';
 use Devel::Confess;
 
 use constant DEFAULT_MAX_LEVEL => 10;
+use constant RETESTS           => 3;
 
 our $fetch_tries = 12;
 
@@ -286,6 +290,104 @@ sub has_known_author ( $class, $dist ) {
 	my $distribution = $class->cpan_distribution($dist) or return 1;
 	return $distribution->author ? 1 : 0;
 }
+
+# Compares a branch with the commit where it left master, because master may
+# have fixed or broken dependents since then.  A commit on master is compared
+# with the release before it.
+sub choose_base ($class) {
+	my $ppi  = $class->ppi_git( "rev-parse",  "HEAD" );
+	my $base = $class->ppi_git( "merge-base", "HEAD", "origin/master" );
+	if ( $base eq $ppi ) {
+		my $release = $class->ppi_git(    #
+			qw( describe --tags --abbrev=0 --match v[0-9]* HEAD^ )
+		);
+		$base = $class->ppi_git( "rev-parse", "$release^{commit}" );
+	}
+	say "comparing PPI $ppi with $base";
+	set_output( base => $base );
+	return;
+}
+
+sub ppi_git ( $class, @args )    #
+{ capturex( "git", "-C", "ppi", @args ) =~ s/\n\z//r }
+
+# Many dependents fail whatever PPI does, and some fail at random.  So only those
+# count as regressions that fail with the PPI under test and work with the base
+# every single time, over several retests.
+#
+# Retests start only while they likely end within TEST_SHARD_MINUTES, guessing
+# that each takes as long as the first run, which tested every dependent.  So a
+# PPI that makes many dependents hang leaves time to write the verdicts before
+# the job's time limit cancels it, and the suspects left stay regressions.
+sub test_shard ($class) {
+	local $| = 1;    # keeps the output in order with that of prove
+	my $started    = time;
+	my @dependents = io("xt/dependents")->chomp->slurp;
+	my $first      = $class->test_with( ppi => "dm-logs", @dependents );
+	# Stops at a first run that broke as a whole, because it would make every
+	# dependent a suspect, and retesting them all takes far longer than the
+	# broken run, which could cancel the job before it writes the verdicts.  A
+	# broken retest needs no stop, since lost results never clear suspects.
+	die "testing with ppi/lib gave no results\n"
+	  if @dependents and not grep $_ ne "MISSING", values $first->%*;
+	my @failed        = grep !$class->works( $first->{$_} ), @dependents;
+	my %statuses      = map +( $_ => ["ppi $first->{$_}"] ), @failed;
+	my %verdict       = map +( $_ => "REGRESSION" ), @failed;
+	my $retests_until = $started + 60 * ( $ENV{TEST_SHARD_MINUTES} // "Inf" )  #
+	  - ( time - $started );
+
+  RETEST: for my $retest ( 1 .. RETESTS ) {
+		for my $ppi (qw( base ppi )) {
+			my @suspects = grep $verdict{$_} eq "REGRESSION", @failed;
+			if ( time > $retests_until ) {
+				push $statuses{$_}->@*, "out of time" for @suspects;
+				last RETEST;
+			}
+			my $status =
+			  $class->test_with( $ppi, "dm-logs/retest-$retest-$ppi",
+				@suspects );
+			push $statuses{$_}->@*, "$ppi $status->{$_}" for @suspects;
+			# never clears a suspect on a lost result, which shows nothing
+			my @cleared =
+			  grep +( $status->{$_} ne "MISSING"
+				  and ( $class->works( $status->{$_} ) xor $ppi eq "base" ) ),
+			  @suspects;
+			my $reason = $retest == 1 && $ppi eq "base" ? "KNOWN" : "FLAKY";
+			$verdict{$_} = $reason for @cleared;
+		}
+	}
+
+	my @verdicts =
+	  map "$verdict{$_}: $_ (" . join( ", ", $statuses{$_}->@* ) . ")",
+	  @failed;
+	say for "", @verdicts;
+	io("dm-logs/verdicts.txt")->assert->print( map "$_\n", @verdicts );
+	error($_) for grep /^REGRESSION/, @verdicts;
+	exit_action();
+}
+
+# Returns the status of each dist when tested with the PPI checked out in $ppi
+sub test_with ( $class, $ppi, $log_dir, @dists ) {
+	return {} if not @dists;
+	start_group( "testing " . @dists . " dependents with $ppi/lib" );
+	my $dir = getcwd;
+	io($log_dir)->rmtree if -d $log_dir;
+	io($log_dir)->mkpath;
+	io("xt/dependents")->print( map "$_\n", @dists );
+	{
+		local $ENV{PERL5LIB} = join ":", "$dir/$ppi/lib",
+		  "$dir/local/lib/perl5", $ENV{PERL5LIB} // ();
+		local $ENV{PERL_TEST_DM_LOG_DIR} = "$dir/$log_dir";
+		# fails whenever a dependent does, so only the log tells what happened
+		system qw( prove --norc xt/author/dependent-modules.t );
+	}
+	end_group();
+	my ($log) = glob "$log_dir/*-status.log";
+	my $status = $log ? read_status($log) : {};
+	return +{ map +( $_ => $status->{$_} // "MISSING" ), @dists };
+}
+
+sub works ( $class, $status ) { $status =~ /^(?:PASS|WARN)$/ }
 
 sub http ($class) { state $http = HTTP::Tiny->new( timeout => 60 ) }
 
