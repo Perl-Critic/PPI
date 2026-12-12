@@ -75,11 +75,8 @@ sub register {
 	while ( @_ ) {
 		# Check the function
 		my $function = shift;
-		SCOPE: {
-			no strict 'refs';
-			defined $function and defined &{"$function"}
-				or Carp::croak("Bad function name provided to PPI::Normal");
-		}
+		defined $function and !ref $function and defined &{$function}
+			or Carp::croak("Bad function name provided to PPI::Normal");
 
 		# Has it already been added?
 		if ( List::Util::any { $_ eq $function } map @{$_}, values %LAYER ) {
@@ -180,10 +177,10 @@ sub process {
 	# Work out what functions we need to call
 	my @functions = map { @{ $LAYER{$_} } } ( 1 .. $self->layer );
 
-	# Execute each function
+	# Keep the loop variable lexical: with $_, a function that assigns to $_
+	# would overwrite its own name in @functions.
 	foreach my $function ( @functions ) {
-		no strict 'refs';
-		&{"$function"}( $self->{Document} );
+		( \&{$function} )->( $self->{Document} );
 	}
 
 	# Create the normalized Document object

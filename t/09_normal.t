@@ -5,7 +5,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 21 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 28 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %LAYER );
@@ -57,4 +57,18 @@ NO_DOUBLE_REG: {
 	my $size = @{ $LAYER{2} };
 	ok( PPI::Normal->register( "main::just_a_test_sub", 2 ), "can add subs again" );
 	is scalar @{ $LAYER{2} }, $size, "but sub isn't added twice";
+}
+
+REJECTS_REFERENCES: {
+	ok !eval { PPI::Normal->register( sub {1}, 2 ); 1 }, "code refs are rejected";
+	like $@, qr/^Bad function name provided to PPI::Normal/, "code ref gets the usual error";
+	ok !eval { PPI::Normal->register( {}, 2 ); 1 }, "hash refs are rejected";
+	like $@, qr/^Bad function name provided to PPI::Normal/, "hash ref gets the usual error";
+}
+
+FUNCTION_ASSIGNING_TO_UNDERSCORE: {
+	sub assigns_to_underscore { $_ = "clobbered"; 1 }
+	PPI::Normal->register( "main::assigns_to_underscore", 2 );
+	my $functions = PPI::Normal->new(2)->process( safe_new \'1;' )->functions;
+	is $functions->[-1], "main::assigns_to_underscore", "a function assigning to \$_ keeps its name in ->functions";
 }
