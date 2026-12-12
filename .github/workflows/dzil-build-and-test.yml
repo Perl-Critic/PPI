@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     container: perldocker/perl-tester:${{ needs.perl-versions.outputs.build-on }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: auto-build-and-test-dist
         env:
           AUTHOR_TESTING: 0
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     container: perldocker/perl-tester:${{ needs.perl-versions.outputs.build-on }}
     steps:
-      - uses: actions/checkout@v6 # codecov wants to be inside a Git repository
+      - uses: actions/checkout@v7 # codecov wants to be inside a Git repository
       - uses: actions/download-artifact@v8
         with: { name: build_dir }
       - run: cpan-install-dist-deps && test-dist
