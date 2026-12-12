@@ -1,6 +1,12 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- parse the class feature of perl 5.38: class, field, method and ADJUST
+	  statements, their attributes, and method signatures, when turned on
+	  by use feature, use experimental or Feature::Compat::Class
+	  (GH#299, GH#346) (toddr-bot)
+	- use experimental no longer turns off the signatures feature when it
+	  names other features, and turns on try
 
 1.292   2026-12-10 22:19:10Z
 	- apply feature changes from use and no statements to code later on
