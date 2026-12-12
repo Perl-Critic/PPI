@@ -588,8 +588,6 @@ sub prune {
 	$pruned;
 }
 
-# This method is likely to be very heavily used, so take
-# it slowly and carefully.
 ### NOTE: Renaming this function or changing either to self will probably
 ###       break File::Find::Rule::PPI
 sub _wanted {
@@ -615,38 +613,7 @@ sub _wanted {
 		return undef;
 	}
 
-	# Create the class part of the wanted function
-	my $wanted_class = "\n\treturn '' unless \$_[1]->isa('$it');";
-
-	# Have we been given a second argument to check the content
-	my $wanted_content = '';
-	if ( defined $_[0] ) {
-		my $content = shift;
-		if ( ref $content eq 'Regexp' ) {
-			$content = "$content";
-		} elsif ( ref $content ) {
-			# No other ref types are supported
-			Carp::carp("Cannot create search condition for '$it': Not a PPI::Element") if $^W;
-			return undef;
-		} else {
-			$content = quotemeta $content;
-		}
-
-		# Complete the content part of the wanted function
-		$wanted_content .= "\n\treturn '' unless defined \$_[1]->{content};";
-		$wanted_content .= "\n\treturn '' unless \$_[1]->{content} =~ /$content/;";
-	}
-
-	# Create the complete wanted function
-	my $code = "sub {"
-		. $wanted_class
-		. $wanted_content
-		. "\n\t1;"
-		. "\n}";
-
-	# Compile the wanted function
-	$code = eval $code;
-	(ref $code eq 'CODE') ? $code : undef;
+	return sub { $_[1]->isa($it) ? 1 : '' };
 }
 
 
