@@ -45,6 +45,8 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |Spellunker-Perl
         # takes too long
         |RPerl
+        # tests hang until PERL_TEST_DM_TIMEOUT stops them, with any PPI
+        |WebSocket
         # broken on cpan
         |Acme-VarMess|Module-Checkstyle|MooseX-Documenter|Perl-Achievements
         |Perl-Metrics|Ravenel|Test-LocalFunctions|UML-Class-Simple
