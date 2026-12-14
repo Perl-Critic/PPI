@@ -103,9 +103,40 @@ sub __TOKENIZER__on_char {
 			}
 		}
 
-		if ( $c eq '$#$' or $c eq '$#{' ) {
+		if ( $c eq '$#$' ) {
 			# This is really an index dereferencing cast, although
 			# it has the same two chars as the magic variable $#.
+			$t->{class} = $t->{token}->set_class('Cast');
+			return $t->_finalize_token->__TOKENIZER__on_char( $t );
+		}
+
+		if ( $c eq '$#{' ) {
+			# This is really either an index dereferencing cast,
+			# although it has the same two chars as the magic
+			# variable $#, OR an array index thingy in the case of
+			# (say) $#{^CAPTURE} or even $#{foo}
+			pos $t->{line} = $t->{line_cursor} + 1;
+
+			# NOTE the kinship of the following regular expression
+			# to $CURLY_SYMBOL. I did not use $CURLY_SYMBOL here
+			# because of
+			# $ perl -MO=Deparse -e '$#{ ^CAPTURE }+$#{ x }'
+			# $#{^CAPTURE} + $#x;
+			# -e syntax OK
+			# which shows that at least for array indices, curlys,
+			# even with interior spaces, are equivalent to the
+			# same thing without spaces, and without curlies for a
+			# 'normal' symbol. This can be taken to mean that
+			# $CURLY_SYMBOL is wrong and should be changed, but
+			# that gave rise to test failures beyond the scope of
+			# the current work, which is to fix GitHub issue #479.
+			if ( $t->{line} =~ m/(\G\s*\^?[[:alpha:]][\w:']*\s*\})/gc ) {
+			    # This is really an array index thingy ( $#{array} )
+			    $t->{line_cursor} = pos $t->{line};
+			    $t->{token} = PPI::Token::ArrayIndex->new( "$c$1" );
+			    return $t->_finalize_token()->__TOKENIZER__on_char( $t );
+			}
+			# This is really an ndex dereferencing cast.
 			$t->{class} = $t->{token}->set_class('Cast');
 			return $t->_finalize_token->__TOKENIZER__on_char( $t );
 		}
