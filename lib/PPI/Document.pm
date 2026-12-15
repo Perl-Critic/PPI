@@ -76,7 +76,7 @@ use YAML::PP                      ();
 use overload 'bool' => \&PPI::Util::TRUE;
 use overload '""'   => 'content';
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our ( $errstr, @ISA ) = ( "", "PPI::Node" );
 

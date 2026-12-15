@@ -40,7 +40,7 @@ to, or the structure to break out of.
 use strict;
 use PPI::Statement ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our @ISA = "PPI::Statement";
 

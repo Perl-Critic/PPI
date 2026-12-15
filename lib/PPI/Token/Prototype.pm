@@ -51,7 +51,7 @@ L<PPI::Token> and L<PPI::Element> parent classes.
 use strict;
 use PPI::Token ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our @ISA = "PPI::Token::Quote::Literal";
 
