@@ -20,7 +20,6 @@ is class_statement_type("use feature 'class';\nclass Foo;\n"),
 OLD_DIST_ZILLA: {
 	local $INC{"Dist/Zilla.pm"} = __FILE__;
 	local $Dist::Zilla::VERSION = "6.040";
-	local $TODO = "class parsing isn't held back for Dist::Zilla yet";
 	is class_statement_type("use feature 'class';\nclass Foo;\n"),
 	  "PPI::Statement",
 	  "class is a plain statement under Dist::Zilla 6.040";
