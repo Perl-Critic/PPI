@@ -1,6 +1,6 @@
 Revision history for Perl extension PPI
 
-{{$NEXT}}
+1.293   2026-12-15 17:37:26Z
 	- fail parse on references to undef or to another reference again,
 	  as before 1.286 (GH#481)
 	- load files named 0 again, as before 1.286
