@@ -20,6 +20,10 @@ first token or word found in the statement. When PPI encounters a statement
 starting with 'package', it converts it to a C<PPI::Statement::Package>
 object.
 
+Under the C<class> feature (see L<perlclass>), a statement starting with
+'class' declares a package, too, and is a C<PPI::Statement::Package> as well.
+The methods below work the same for both.
+
 When working with package statements, please remember that packages only
 exist within their scope, and proper support for scoping has yet to be
 completed in PPI.
@@ -80,6 +84,7 @@ Some package declarations may include a version:
 
   package Foo::Bar 1.23;
   package Baz v1.23;
+  class Qux 1.23 :isa(Foo::Bar);
 
 The C<version> method returns the stringified version as seen in the
 document (if any), otherwise the empty string.
