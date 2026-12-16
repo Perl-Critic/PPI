@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2328 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2337 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use B qw( perlstring );
@@ -417,6 +417,41 @@ OPERATOR_CAST: {
 			'PPI::Token::Operator' => '*',
 			'PPI::Token::ArrayIndex' => '$#tmp2',
 		]
+	);
+
+	test_statement(
+		'$#$tmp-$#{$tmp2}',
+		[
+			'PPI::Token::Cast' => '$#',
+			'PPI::Token::Symbol' => '$tmp',
+			'PPI::Token::Operator' => '-',
+			'PPI::Token::Cast' => '$#',
+			'PPI::Structure::Block' => '{$tmp2}',
+			'PPI::Token::Structure'	=> '{',
+			'PPI::Statement' => '$tmp2',
+			'PPI::Token::Symbol' => '$tmp2',
+			'PPI::Token::Structure' => '}',
+		]
+	);
+
+	test_statement(
+		'$#{tmp}+$#{^TMP2}',
+		[
+			'PPI::Token::ArrayIndex' => '$#{tmp}',
+			'PPI::Token::Operator' => '+',
+			'PPI::Token::ArrayIndex' => '$#{^TMP2}',
+		]
+	);
+
+	# The justification for the following behavior is
+	# $ perl -MO=Deparse -e '$#{ tmp }'
+	# $#tmp;
+	# -e syntax OK
+	test_statement(
+		'$#{ tmp }',
+		[
+			'PPI::Token::ArrayIndex'	=> '$#{ tmp }',
+		],
 	);
 
 	test_statement(

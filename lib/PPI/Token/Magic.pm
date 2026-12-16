@@ -50,6 +50,8 @@ our $VERSION = '1.294';
 
 our @ISA = "PPI::Token::Symbol";
 
+my $thaums = _extract_thaums();
+
 sub __TOKENIZER__on_char {
 	my $t = $_[1];
 
@@ -111,9 +113,44 @@ sub __TOKENIZER__on_char {
 			}
 		}
 
-		if ( $c eq '$#$' or $c eq '$#{' ) {
+		if ( $c eq '$#$' ) {
 			# This is really an index dereferencing cast, although
 			# it has the same two chars as the magic variable $#.
+			$t->{class} = $t->{token}->set_class('Cast');
+			return $t->_finalize_token->__TOKENIZER__on_char( $t );
+		}
+
+		if ( $c eq '$#{' ) {
+			# This is really either an index dereferencing cast,
+			# although it has the same two chars as the magic
+			# variable $#, OR an array index thingy in the case of
+			# (say) $#{^CAPTURE} or even $#{foo}
+			pos $t->{line} = $t->{line_cursor} + 1;
+
+			# NOTE the kinship of the first alternative in the
+			# following regular expression to $CURLY_SYMBOL. I did
+			# not use $CURLY_SYMBOL here because of
+			# $ perl -MO=Deparse -e '$#{ ^CAPTURE }+$#{ x }'
+			# $#{^CAPTURE} + $#x;
+			# -e syntax OK
+			# which shows that at least for array indices, curlys,
+			# even with interior spaces, are equivalent to the
+			# same thing without spaces, and without curlies for a
+			# 'normal' symbol. This can be taken to mean that
+			# $CURLY_SYMBOL is wrong and should be changed, but
+			# that gave rise to test failures beyond the scope of
+			# the current work, which is to fix GitHub issue #479.
+			# See the note on sub _extract_thaums' for the $thaums
+			# alternative. The third and (so far) last alternative
+			# is straight from
+			# PPI::Token::ArrayIndex->__TOKENIZER__on_char.
+			if ( $t->{line} =~ m/(\G\s*(?:\^[[:upper:]_]\w+|$thaums|[\w:']*)\s*\})/gc ) {
+			    # This is really an array index thingy ( $#{array} )
+			    $t->{line_cursor} = pos $t->{line};
+			    $t->{token} = PPI::Token::ArrayIndex->new( "$c$1" );
+			    return $t->_finalize_token()->__TOKENIZER__on_char( $t );
+			}
+			# This is really an ndex dereferencing cast.
 			$t->{class} = $t->{token}->set_class('Cast');
 			return $t->_finalize_token->__TOKENIZER__on_char( $t );
 		}
@@ -158,6 +195,31 @@ sub __TOKENIZER__on_char {
 
 # Our version of canonical is plain simple
 sub canonical { $_[0]->content }
+
+# In order to properly parse '$#{...}' as an array index we need to know EVERY
+# variable that might appear inside the curlys. What this code does is to
+# scavenge the %MAGIC hash keys to find all punctuation variables. Note that
+# this scan deliberately includes the punctuation regardless of sigil, since
+# the existence of one item in the stash implies the existence of all its
+# slots. So the existence of (say) '$.' implies the existence of '@.', even
+# though it has no magic function. And indeed '$#{.}' can be shown to parse,
+# and evaluates to -1 as you would expect.
+sub _extract_thaums {
+    my %problem = map { $_ => 1 } qw{ $ @ ] - }, '\\';
+    my %punct;
+    foreach ( keys %MAGIC ) {
+	length == 2
+	    or next;
+	m/ \A . \w \z /smx
+	    and next;
+	$_ = substr $_, 1, 1;
+	$punct{ $problem{$_} ? "\\$_" : $_ }++;
+    }
+
+    my @thaums = sort keys %punct;
+    local $" = '';
+    return qr/[@thaums]/;
+}
 
 1;
 
