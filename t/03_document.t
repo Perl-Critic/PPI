@@ -82,7 +82,10 @@ DOUBLE_REF: {
 
 REF_TO_ARRAY_REF: {
 	is( PPI::Document->new( \["3"] ), undef, "reference to an array reference fails" );
-	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
+	# Either error is fine, because the XS version of _SCALAR0 takes a reference
+	# to a reference as a scalar reference, and the pure-Perl one doesn't
+	like( PPI::Document->errstr,
+		qr/Did not pass a string to PPI::Lexer::lex_source|Unknown object or reference was passed/ );
 }
 
 UNKNOWN_OBJECT_AFTER_FAILED_LOAD: {
