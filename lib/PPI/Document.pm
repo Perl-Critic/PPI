@@ -252,7 +252,7 @@ sub new {
 		return $document if $document;
 
 	} else {
-		$class->_error("Unknown object or reference was passed to PPI::Document::new");
+		return $class->_error("Unknown object or reference was passed to PPI::Document::new");
 	}
 
 	# Pull and store the error from the lexer

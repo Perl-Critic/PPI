@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- report an unknown object or reference passed to PPI::Document->new
+	  as such, instead of an earlier error or "Unknown error parsing Perl
+	  document"
 
 1.293   2026-12-15 17:37:26Z
 	- fail parse on references to undef or to another reference again,

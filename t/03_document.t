@@ -88,10 +88,7 @@ REF_TO_ARRAY_REF: {
 UNKNOWN_OBJECT_AFTER_FAILED_LOAD: {
 	PPI::Document->new("this_file_should_not_exist_12345.pl");
 	is( PPI::Document->new( bless {}, "Some::Object" ), undef, "an unknown object fails" );
-	TODO: {
-		local $TODO = "the error of the failed load replaces it";
-		like( PPI::Document->errstr, qr/Unknown object or reference was passed to PPI::Document::new/ );
-	}
+	like( PPI::Document->errstr, qr/Unknown object or reference was passed to PPI::Document::new/ );
 }
 
 REF_TO_UNDEF: {
