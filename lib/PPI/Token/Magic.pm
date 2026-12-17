@@ -156,8 +156,13 @@ sub __TOKENIZER__on_char {
 	$t->_finalize_token->__TOKENIZER__on_char( $t );
 }
 
-# Our version of canonical is plain simple
-sub canonical { $_[0]->content }
+# Return the plain name of a punctuation variable in braces, such as $$ for
+# ${$} and ${ $ }. Longer names like ${^MATCH} keep their braces.
+sub canonical {
+	my ($self) = @_;
+	my ( $sigil, $name ) = $self->content =~ /^ (.) \{ \s* (\W) \s* \} $/x;
+	return $name ? "$sigil$name" : $self->content;
+}
 
 1;
 
