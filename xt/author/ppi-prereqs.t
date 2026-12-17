@@ -20,11 +20,9 @@ sub run {
 	  chdir $dir;
 	write_checkouts();
 
-	my $todo = todo "shards install only the prereqs of the released PPI";
-	is [ eval { DepReqs->ppi_prereqs } ],
+	is [ DepReqs->ppi_prereqs ],
 	  [qw( List::Util Params::SomeUtil Params::Util strict )],
 	  "the modules that the PPI under test and the base load";
-	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;

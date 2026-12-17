@@ -218,11 +218,23 @@ sub prepare_shard ( $class, $index, $count ) {
 	my @known = grep $known{$_}, @testable;
 
 	io("xt/dependents")->print( map "$_\n", @known );
-	io("xt/cpanfile")
-	  ->print( map qq[requires "$_";\n], uniqstr sort "PPI", @requires );
+	my @install = uniqstr sort "PPI", $class->ppi_prereqs, @requires;
+	io("xt/cpanfile")->print( map qq[requires "$_";\n], @install );
 	printf "testing %d dependents, pre-installing %d modules\n",
-	  scalar @known, scalar uniqstr @requires;
+	  scalar @known, scalar @install;
 	return;
+}
+
+# Lists the modules that the PPI under test and the base load, because the
+# dependents only pull in the prereqs of the released PPI, so a PPI that adds or
+# replaces a dependency would fail to load.  Unlike AutoPrereqs, this ignores
+# the skips in dist.ini, which only adds a few optional modules.
+sub ppi_prereqs ($class) {
+	require Perl::PrereqScanner;
+	my $scanner = Perl::PrereqScanner->new;
+	my @modules = map $scanner->scan_file("$_")->required_modules,
+	  grep /\.pm$/, map io->dir($_)->All_Files, grep -d, "ppi/lib", "base/lib";
+	return sort grep !/^(?:perl|PPI(?:::.+)?)$/, uniqstr @modules;
 }
 
 sub dependents_by_level ( $class, $max_level ) {
