@@ -7,7 +7,7 @@ use Clone                    ();
 use Carp                     ();
 use PPI::Token::_QuoteEngine ();
 
-our $VERSION = '1.294';
+our $VERSION = '1.295';
 
 our @ISA = 'PPI::Token::_QuoteEngine';
 

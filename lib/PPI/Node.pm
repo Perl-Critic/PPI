@@ -55,7 +55,7 @@ use Params::SomeUtil qw{_INSTANCE _CLASS _CODELIKE _NUMBER};
 use PPI::Element    ();
 use PPI::Singletons '%_PARENT', '%_POSITION_CACHE';
 
-our $VERSION = '1.294';
+our $VERSION = '1.295';
 
 our @ISA = "PPI::Element";
 

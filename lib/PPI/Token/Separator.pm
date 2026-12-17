@@ -35,7 +35,7 @@ parent classes.
 use strict;
 use PPI::Token::Word ();
 
-our $VERSION = '1.294';
+our $VERSION = '1.295';
 
 our @ISA = "PPI::Token::Word";
 

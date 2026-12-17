@@ -42,7 +42,7 @@ use strict;
 use Params::SomeUtil           qw{_INSTANCE};
 use PPI::Statement::Expression ();
 
-our $VERSION = '1.294';
+our $VERSION = '1.295';
 
 our @ISA = "PPI::Statement::Expression";
 
