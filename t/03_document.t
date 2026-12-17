@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 30 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 32 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 use Cwd qw( getcwd );
 use File::Spec::Functions qw( catfile );
@@ -83,6 +83,15 @@ DOUBLE_REF: {
 REF_TO_ARRAY_REF: {
 	is( PPI::Document->new( \["3"] ), undef, "reference to an array reference fails" );
 	like( PPI::Document->errstr, qr/Did not pass a string to PPI::Lexer::lex_source/ );
+}
+
+UNKNOWN_OBJECT_AFTER_FAILED_LOAD: {
+	PPI::Document->new("this_file_should_not_exist_12345.pl");
+	is( PPI::Document->new( bless {}, "Some::Object" ), undef, "an unknown object fails" );
+	TODO: {
+		local $TODO = "the error of the failed load replaces it";
+		like( PPI::Document->errstr, qr/Unknown object or reference was passed to PPI::Document::new/ );
+	}
 }
 
 REF_TO_UNDEF: {
