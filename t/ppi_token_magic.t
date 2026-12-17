@@ -84,16 +84,11 @@ BRACED_PUNCTUATION_VARIABLES: {
 		Operator        => '.',      Whitespace => ' ',    #
 		'Quote::Double' => '".txt"', Structure  => ';'     #
 	];
-
-  TODO: {
-		local $TODO =
-		  "GH#452: the name of a braced punctuation variable has no braces";
-		symbol_names_are '${$}',    [ '$$', '$$' ];
-		symbol_names_are '${ $ }',  [ '$$', '$$' ];
-		symbol_names_are '@{+}',    [ '@+', '@+' ];
-		symbol_names_are '%{-}',    [ '%-', '%-' ];
-		symbol_names_are '${$}[0]', [ '$$', '@$' ];
-	}
+	symbol_names_are '${$}',    [ '$$', '$$' ];
+	symbol_names_are '${ $ }',  [ '$$', '$$' ];
+	symbol_names_are '@{+}',    [ '@+', '@+' ];
+	symbol_names_are '%{-}',    [ '%-', '%-' ];
+	symbol_names_are '${$}[0]', [ '$$', '@$' ];
 }
 
 sub tokens_are {

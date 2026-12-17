@@ -156,8 +156,13 @@ sub __TOKENIZER__on_char {
 	$t->_finalize_token->__TOKENIZER__on_char( $t );
 }
 
-# Our version of canonical is plain simple
-sub canonical { $_[0]->content }
+# Drop the braces and blanks around a punctuation name, because ${$} and
+# ${ $ } are the variable $$.  Longer names like ${^MATCH} keep their braces.
+sub canonical {
+	my $symbol = $_[0]->content;
+	$symbol =~ s/^([\$\@%])\{[ \t]*([^\w\s{}])[ \t]*\}$/$1$2/;
+	return $symbol;
+}
 
 1;
 
