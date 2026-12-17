@@ -1,6 +1,11 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- parse punctuation variables written with braces, like ${$}, @{+}
+	  and %{-}, as one variable, instead of a cast and a block that can
+	  run to the end of the document (GH#452)
+	- canonical and symbol give such variables their plain name, like $$
+	  for ${ $ }
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where

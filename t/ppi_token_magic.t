@@ -4,12 +4,13 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 69 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 111 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
 
 sub tokens_are;
+sub symbol_names_are;
 
 
 __TOKENIZER_ON_CHAR: {
@@ -62,6 +63,34 @@ CARET_VARIABLES: {
 	tokens_are "\$^W1",           [ Magic => "\$^W", Number => "1" ];
 }
 
+BRACED_PUNCTUATION_VARIABLES: {
+	tokens_are '${$x}',
+	  [ Cast => '$', Structure => '{', Symbol => '$x', Structure => '}' ];
+	symbol_names_are '${^MATCH}', [ '${^MATCH}', '${^MATCH}' ];
+	tokens_are '${$}',   [ Magic => '${$}' ];
+	tokens_are '${ $ }', [ Magic => '${ $ }' ];
+	tokens_are '${!}',   [ Magic => '${!}' ];
+	tokens_are '@{+}',   [ Magic => '@{+}' ];
+	tokens_are '%{-}',   [ Magic => '%{-}' ];
+	tokens_are '${$}[0]', [    #
+		Magic  => '${$}', Structure => '[',    #
+		Number => '0',    Structure => ']'     #
+	];
+	tokens_are 'my $var = ${$} . ".txt";', [    #
+		Word            => 'my',     Whitespace => ' ',    #
+		Symbol          => '$var',   Whitespace => ' ',    #
+		Operator        => '=',      Whitespace => ' ',    #
+		Magic           => '${$}',   Whitespace => ' ',    #
+		Operator        => '.',      Whitespace => ' ',    #
+		'Quote::Double' => '".txt"', Structure  => ';'     #
+	];
+	symbol_names_are '${$}',    [ '$$', '$$' ];
+	symbol_names_are '${ $ }',  [ '$$', '$$' ];
+	symbol_names_are '@{+}',    [ '@+', '@+' ];
+	symbol_names_are '%{-}',    [ '%-', '%-' ];
+	symbol_names_are '${$}[0]', [ '$$', '@$' ];
+}
+
 sub tokens_are {
 	my ( $code, $expected ) = @_;
 	local $Test::Builder::Level = $Test::Builder::Level + 1;
@@ -69,5 +98,15 @@ sub tokens_are {
 	my @got =
 	  map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ), $document->tokens;
 	is_deeply \@got, $expected, $code;
+	return;
+}
+
+sub symbol_names_are {
+	my ( $code, $expected ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my $magic    = $document->find_first('PPI::Token::Magic');
+	is_deeply [ $magic ? ( $magic->canonical, $magic->symbol ) : () ],
+	  $expected, "canonical and symbol of $code";
 	return;
 }
