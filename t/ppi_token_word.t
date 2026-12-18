@@ -4,11 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Helper qw( check_with );
+use Helper qw( check_with safe_new significant_tokens_are );
 
 use PPI ();
-use Test::More tests => 2017 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
-use Helper 'safe_new';
+use Test::More tests => 2077 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 LITERAL: {
 	my @pairs = (
@@ -434,6 +433,202 @@ __TOKENIZER__ON_CHAR: {
 	_compare_child( $statement, 0, 'PPI::Token::Word', 'package', 'package statement' );
 	_compare_child( $statement, 1, 'PPI::Token::Quote::Single', "'foo'", 'package statement' );
 	_compare_child( $statement, 2, 'PPI::Token::Structure', ';', 'package statement' );
+}
+
+UNDERSCORE: {
+	# A lone _ is the stat filehandle only as the operand of a filetest, stat
+	# or lstat; everywhere else perl reads it as a word.
+	significant_tokens_are 'print -e _ ? 1 : 0;' => [
+		Word      => "print",
+		Operator  => "-e",
+		Magic     => "_",
+		Operator  => "?",
+		Number    => 1,
+		Operator  => ":",
+		Number    => 0,
+		Structure => ";",
+	];
+	significant_tokens_are 'print 1 if -e _ && 1;' => [
+		Word      => "print",
+		Number    => 1,
+		Word      => "if",
+		Operator  => "-e",
+		Magic     => "_",
+		Operator  => "&&",
+		Number    => 1,
+		Structure => ";",
+	];
+	significant_tokens_are 'print 1 if -f -w _;' => [
+		Word      => "print",
+		Number    => 1,
+		Word      => "if",
+		Operator  => "-f",
+		Operator  => "-w",
+		Magic     => "_",
+		Structure => ";",
+	];
+	significant_tokens_are 'print -e(_);' => [
+		Word      => "print",
+		Operator  => "-e",
+		Structure => "(",
+		Magic     => "_",
+		Structure => ")",
+		Structure => ";",
+	];
+	significant_tokens_are 'my @s = stat _;' => [
+		Word      => "my",
+		Symbol    => '@s',
+		Operator  => "=",
+		Word      => "stat",
+		Magic     => "_",
+		Structure => ";",
+	];
+	significant_tokens_are 'my @s = lstat(_);' => [
+		Word      => "my",
+		Symbol    => '@s',
+		Operator  => "=",
+		Word      => "lstat",
+		Structure => "(",
+		Magic     => "_",
+		Structure => ")",
+		Structure => ";",
+	];
+	significant_tokens_are 'my @s = CORE::stat _;' => [
+		Word      => "my",
+		Symbol    => '@s',
+		Operator  => "=",
+		Word      => "CORE::stat",
+		Magic     => "_",
+		Structure => ";",
+	];
+	significant_tokens_are 'my $n = (stat _)[7];' => [
+		Word      => "my",
+		Symbol    => '$n',
+		Operator  => "=",
+		Structure => "(",
+		Word      => "stat",
+		Magic     => "_",
+		Structure => ")",
+		Structure => "[",
+		Number    => 7,
+		Structure => "]",
+		Structure => ";",
+	];
+	significant_tokens_are 'print &_();' => [
+		Word      => "print",
+		Symbol    => "&_",
+		Structure => "(",
+		Structure => ")",
+		Structure => ";",
+	];
+
+	$TODO = 'a lone _ outside filetests and stat is lexed as Magic';
+	significant_tokens_are 'sub _ { "x" } print _(), "y";' => [
+		Word            => "sub",
+		Word            => "_",
+		Structure       => "{",
+		"Quote::Double" => '"x"',
+		Structure       => "}",
+		Word            => "print",
+		Word            => "_",
+		Structure       => "(",
+		Structure       => ")",
+		Operator        => ",",
+		"Quote::Double" => '"y"',
+		Structure       => ";",
+	];
+	significant_tokens_are 'print _("text");' => [
+		Word            => "print",
+		Word            => "_",
+		Structure       => "(",
+		"Quote::Double" => '"text"',
+		Structure       => ")",
+		Structure       => ";",
+	];
+	significant_tokens_are 'print _ ("text");' => [
+		Word            => "print",
+		Word            => "_",
+		Structure       => "(",
+		"Quote::Double" => '"text"',
+		Structure       => ")",
+		Structure       => ";",
+	];
+	significant_tokens_are 'my %h = (_ => 1);' => [
+		Word      => "my",
+		Symbol    => "%h",
+		Operator  => "=",
+		Structure => "(",
+		Word      => "_",
+		Operator  => "=>",
+		Number    => 1,
+		Structure => ")",
+		Structure => ";",
+	];
+	significant_tokens_are 'my $v = __PACKAGE__->_();' => [
+		Word      => "my",
+		Symbol    => '$v',
+		Operator  => "=",
+		Word      => "__PACKAGE__",
+		Operator  => "->",
+		Word      => "_",
+		Structure => "(",
+		Structure => ")",
+		Structure => ";",
+	];
+	significant_tokens_are 'my $v = $o->_;' => [
+		Word      => "my",
+		Symbol    => '$v',
+		Operator  => "=",
+		Symbol    => '$o',
+		Operator  => "->",
+		Word      => "_",
+		Structure => ";",
+	];
+	significant_tokens_are 'my @l = sort _ @x;' => [
+		Word      => "my",
+		Symbol    => '@l',
+		Operator  => "=",
+		Word      => "sort",
+		Word      => "_",
+		Symbol    => '@x',
+		Structure => ";",
+	];
+	significant_tokens_are 'my $v = $h{_};' => [
+		Word      => "my",
+		Symbol    => '$v',
+		Operator  => "=",
+		Symbol    => '$h',
+		Structure => "{",
+		Word      => "_",
+		Structure => "}",
+		Structure => ";",
+	];
+	significant_tokens_are 'my @v = @h{_, "a"};' => [
+		Word            => "my",
+		Symbol          => '@v',
+		Operator        => "=",
+		Symbol          => '@h',
+		Structure       => "{",
+		Word            => "_",
+		Operator        => ",",
+		"Quote::Double" => '"a"',
+		Structure       => "}",
+		Structure       => ";",
+	];
+	significant_tokens_are 'my $v = _;' => [
+		Word      => "my",
+		Symbol    => '$v',
+		Operator  => "=",
+		Word      => "_",
+		Structure => ";",
+	];
+	significant_tokens_are '_+1;' => [
+		Word      => "_",
+		Operator  => "+",
+		Number    => 1,
+		Structure => ";",
+	];
+	undef $TODO;
 }
 
 

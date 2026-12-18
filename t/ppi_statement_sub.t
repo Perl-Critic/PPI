@@ -4,11 +4,12 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 1281 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 1287 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
-use Helper qw( safe_new strip_ws_padding test_statement_end test_sub_as );
+use Helper
+  qw( safe_new strip_ws_padding test_statement test_statement_end test_sub_as );
 
 NAME: {
 	for my $test (
@@ -217,6 +218,25 @@ KEYWORDS_AS_SUB_NAMES: {
 			test_statement_end "PPI::Statement::Sub", @test;
 		}
 	}
+}
+
+SUB_NAMED_UNDERSCORE: {
+	$TODO = 'the _ naming a sub is lexed as the stat filehandle';
+	test_statement "sub _ {}" => [
+		"PPI::Statement::Sub"   => "sub _ {}",
+		"PPI::Token::Word"      => "sub",
+		"PPI::Token::Word"      => "_",
+		"PPI::Structure::Block" => "{}",
+		"PPI::Token::Structure" => "{",
+		"PPI::Token::Structure" => "}",
+	];
+	test_statement "sub _;" => [
+		"PPI::Statement::Sub"   => "sub _;",
+		"PPI::Token::Word"      => "sub",
+		"PPI::Token::Word"      => "_",
+		"PPI::Token::Structure" => ";",
+	];
+	undef $TODO;
 }
 
 sub prepare_sub_test {
