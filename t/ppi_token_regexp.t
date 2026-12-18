@@ -34,7 +34,6 @@ sub run {
 		is $qr->get_substitute_string, "b", "substitute string can be extracted";
 	};
 
-	$TODO = "GH#487: a comment between the parts ends the token";
 	test_statement <<'CODE',
 $v =~ s[a]   # c
     [b]g;
@@ -102,7 +101,6 @@ CODE
 	  "comment between tr[] parts stays in the token";
 	is LAST_DOC->find_first("PPI::Token::Regexp")->get_substitute_string, "b",
 	  "replacement list after a comment";
-	undef $TODO;
 }
 
 sub one_line_explain {

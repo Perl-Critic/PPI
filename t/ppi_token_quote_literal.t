@@ -38,7 +38,6 @@ LITERAL: {
 	is( $literal->[3]->literal, '(foo)', '->literal returns as expected' );
 }
 
-$TODO = "GH#126: the line break after a comment is the delimiter";
 test_statement <<"CODE",
 q # c
 (foo);
@@ -51,7 +50,6 @@ CODE
   "a comment before the delimiter stays in the token";
 is LAST_DOC->find_first("PPI::Token::Quote::Literal")->string, "foo",
   "->string after a comment before the delimiter";
-undef $TODO;
 
 test_statement(
 	"use 'SomeModule';",

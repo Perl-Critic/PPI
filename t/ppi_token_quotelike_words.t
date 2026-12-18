@@ -102,7 +102,6 @@ LITERAL: {
 	assemble_and_run "\n", ['a'], $bs, '',   ' ',  $bs, ['a'];
 }
 
-$TODO = "GH#126: the line break after a comment is the delimiter";
 test_statement <<"CODE",
 qw # comment
 ( a )
@@ -163,7 +162,6 @@ CODE
   "comment then braces";
 is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
   [ "a", "b" ], "literal() of comment then braces";
-undef $TODO;
 
 sub execute_test {
 	my ( $code, $expected, $msg ) = @_;
