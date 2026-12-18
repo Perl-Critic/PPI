@@ -4,10 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2425 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2445 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
-use Helper 'safe_new';
+use Helper qw( LAST_DOC safe_new test_statement );
 
 sub permute_test;
 sub assemble_and_run;
@@ -96,6 +96,69 @@ LITERAL: {
 	assemble_and_run ' ',  ['a'], $bs, '',   ' ',  $bs, ['a'];
 	assemble_and_run "\n", ['a'], $bs, '',   ' ',  $bs, ['a'];
 }
+
+$TODO = "GH#126: the line break after a comment is the delimiter";
+test_statement <<"CODE",
+qw # comment
+( a )
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n( a )",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n( a )",
+  ],
+  "comment then parens";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of comment then parens";
+
+test_statement <<"CODE",
+qw # comment
+/ a /
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n/ a /",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n/ a /",
+  ],
+  "comment then slashes";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of comment then slashes";
+
+test_statement <<"CODE",
+qw  # comment
+[ a ]
+CODE
+  [
+	"PPI::Statement"               => "qw  # comment\n[ a ]",
+	"PPI::Token::QuoteLike::Words" => "qw  # comment\n[ a ]",
+  ],
+  "extra space before comment";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of extra space before comment";
+
+test_statement <<"CODE",
+qw # c1
+# c2
+( a )
+CODE
+  [
+	"PPI::Statement"               => "qw # c1\n# c2\n( a )",
+	"PPI::Token::QuoteLike::Words" => "qw # c1\n# c2\n( a )",
+  ],
+  "multiple comment lines";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of multiple comment lines";
+
+test_statement <<"CODE",
+qw # comment
+{ a b }
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n{ a b }",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n{ a b }",
+  ],
+  "comment then braces";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  [ "a", "b" ], "literal() of comment then braces";
+undef $TODO;
 
 sub execute_test {
 	my ( $code, $expected, $msg ) = @_;
