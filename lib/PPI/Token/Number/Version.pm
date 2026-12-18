@@ -121,9 +121,13 @@ sub __TOKENIZER__commit {
 	my $content = $1;
 
 	# If there are no periods this could be a word starting with v\d
-	# Forced to be a word. Done.
+	# Forced to be a word. Done. Check with the cursor after the word,
+	# because a => or } after it forces it.
 	return PPI::Token::Word->__TOKENIZER__commit($t)
-		if $content !~ /\./ and $t->__current_token_is_forced_word($content);
+	  if $content !~ /\./ and do {
+		local $t->{line_cursor} = $t->{line_cursor} + length $content;
+		$t->__current_token_is_forced_word($content);
+	  };
 
 	# This is a v-string
 	$t->{line_cursor} += length $content;

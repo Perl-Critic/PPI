@@ -1,6 +1,8 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- read a v-string without a dot, like v1, as a word before => and as
+	  a hash subscript, as perl does (GH#482)
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where
