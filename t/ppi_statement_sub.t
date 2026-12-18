@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 1297 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 1299 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
@@ -240,6 +240,13 @@ KEYWORDS_AS_SUB_NAMES: {
 			test_subs( @test );
 		}
 	}
+}
+
+SUB_NAMED_UNDERSCORE: {
+	test_subs(
+		prepare_sub_test( [ '{ 1 }', 'PPI::Structure::Block', '{ 1 }' ], '_' )
+	);
+	test_subs( prepare_sub_test( [ ';', 'PPI::Token::Structure', ';' ], '_' ) );
 }
 
 sub strip_ws_padding {
