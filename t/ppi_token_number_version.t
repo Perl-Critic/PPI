@@ -4,11 +4,13 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2187 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2241 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR %QUOTELIKE );
 use Helper 'safe_new';
+
+sub v_tokens_are;
 
 
 LITERAL: {
@@ -97,10 +99,50 @@ VSTRING_ENDS_CORRECTLY: {
 	}
 }
 
+SINGLE_NUMBER_VSTRING_AS_WORD: {
+	# Since perl 5.8.1, a v-string without a dot is a string before => and
+	# as a hash subscript, like any other bareword there.
+	v_tokens_are 'my %h = ( v1 => 1 ); print $h{v1};', "Word", "Word";
+
+	v_tokens_are 'v1=>1',        "Word";
+	v_tokens_are '$h{ v1 }',     "Word";
+	v_tokens_are '$h{v1}{v2}',   "Word", "Word";
+	v_tokens_are '$r->{v5}',     "Word";
+	v_tokens_are '@h{v1}',       "Word";
+	v_tokens_are '$_{v1}',       "Word";
+	v_tokens_are '$h{a}[0]{v1}', "Word";
+	v_tokens_are '$x = $$r{v1}', "Word";
+
+	# From Type::Params
+	v_tokens_are
+	  'our %EXPORT_TAGS = ( v1 => [ qw( compile compile_named ) ] );', "Word";
+
+	# A v-string with a dot, one before a => on the next line, and one in a
+	# block or an anonymous hash stay v-strings.
+	v_tokens_are 'v1.2 => 1',          "Number::Version";
+	v_tokens_are '$h{v1.2}',           "Number::Version";
+	v_tokens_are 'x(v1,2)',            "Number::Version";
+	v_tokens_are '%h = ( v1 , 2 );',   "Number::Version";
+	v_tokens_are "%h = ( v1\n=> 2 );", "Number::Version";
+	v_tokens_are 'sub f { v1 }',       "Number::Version";
+	v_tokens_are '@x = map { v1 } 1;', "Number::Version";
+	v_tokens_are '$x = { v1 };',       "Number::Version";
+}
+
 sub get_class {
 	my ( $t ) = @_;
 	my $ql = $QUOTELIKE{$t};
 	return "PPI::Token::$ql" if $ql;
 	return 'PPI::Token::Operator' if $OPERATOR{$t};
 	return 'PPI::Token::Word';
+}
+
+sub v_tokens_are {
+	my ( $code, @classes ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my @v_tokens = grep $_->content =~ /^v\d/, $document->tokens;
+	( my $name = $code ) =~ s/\n/\\n/g;
+	is_deeply [ map ref, @v_tokens ], [ map "PPI::Token::$_", @classes ], $name;
+	return;
 }
