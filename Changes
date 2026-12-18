@@ -5,6 +5,8 @@ Revision history for Perl extension PPI
 	  subscript, as in ( v1 => 1 ) and $h{v1} (GH#482)
 	- fix misparse of a lone _ as the stat filehandle outside filetests,
 	  stat and lstat ( _ => 1, $h{_}, sub _ and _("text") )
+	- fix misparse of a comment between a quote operator and its
+	  delimiter, or between the two parts of s and tr (GH#126, GH#487)
 
 1.296   2026-12-19 17:53:15Z
 	- fix misparse of - after a module version as a subtraction, as in
