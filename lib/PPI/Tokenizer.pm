@@ -886,7 +886,16 @@ sub __current_token_is_forced_word {
 		# forced bareword hash key. '{' is never a word or operator, so we
 		# don't check its type.
 		pos $t->{line} = $t->{line_cursor};
-		return 1 if $content eq '{' and $t->{line} =~ /\G\s*\}/gc;
+		if ( $content eq '{' and $t->{line} =~ /\G\s*\}/gc ) {
+			return 1 if not defined $word or $word !~ /^v[0-9]+$/;
+
+			# A v-string is only forced as a subscript after a variable, an
+			# arrow or another subscript, because perl keeps it a v-string
+			# in a block or an anonymous hash.
+			return 1
+			  if $prevprev and $prevprev->content =~ /^(?:->|[\$\@%\]}])/;
+			return '';
+		}
 
 		# sub, package, use, and no all indicate that what immediately follows
 		# is a word not an operator or (in the case of sub and package) a

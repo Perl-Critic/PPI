@@ -102,7 +102,6 @@ VSTRING_ENDS_CORRECTLY: {
 SINGLE_NUMBER_VSTRING_AS_WORD: {
 	# Since perl 5.8.1, a v-string without a dot is a string before => and
 	# as a hash subscript, like any other bareword there.
-	$TODO = "v1 before => or in a subscript is read as a version (GH#482)";
 	v_tokens_are 'my %h = ( v1 => 1 ); print $h{v1};', "Word", "Word";
 
 	v_tokens_are 'v1=>1',        "Word";
@@ -117,7 +116,6 @@ SINGLE_NUMBER_VSTRING_AS_WORD: {
 	# From Type::Params
 	v_tokens_are
 	  'our %EXPORT_TAGS = ( v1 => [ qw( compile compile_named ) ] );', "Word";
-	undef $TODO;
 
 	# A v-string with a dot, one before a => on the next line, and one in a
 	# block or an anonymous hash stay v-strings.
