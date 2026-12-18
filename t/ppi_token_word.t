@@ -7,8 +7,10 @@ use PPI::Test::pragmas;
 use Helper qw( check_with );
 
 use PPI ();
-use Test::More tests => 2017 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2077 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 use Helper 'safe_new';
+
+sub significant_tokens_are;
 
 LITERAL: {
 	my @pairs = (
@@ -436,6 +438,87 @@ __TOKENIZER__ON_CHAR: {
 	_compare_child( $statement, 2, 'PPI::Token::Structure', ';', 'package statement' );
 }
 
+UNDERSCORE: {
+	# A lone _ is the stat filehandle only as the operand of a filetest, stat
+	# or lstat; everywhere else perl reads it as a word.
+	significant_tokens_are 'print -e _ ? 1 : 0;', q{
+		Word=print Operator=-e Magic=_ Operator=? Number=1 Operator=: Number=0
+		Structure=;
+	};
+	significant_tokens_are 'print 1 if -e _ && 1;', q{
+		Word=print Number=1 Word=if Operator=-e Magic=_ Operator=&& Number=1
+		Structure=;
+	};
+	significant_tokens_are 'print 1 if -f -w _;', q{
+		Word=print Number=1 Word=if Operator=-f Operator=-w Magic=_ Structure=;
+	};
+	significant_tokens_are 'print -e(_);', q{
+		Word=print Operator=-e Structure=( Magic=_ Structure=) Structure=;
+	};
+	significant_tokens_are 'my @s = stat _;', q{
+		Word=my Symbol=@s Operator== Word=stat Magic=_ Structure=;
+	};
+	significant_tokens_are 'my @s = lstat(_);', q{
+		Word=my Symbol=@s Operator== Word=lstat Structure=( Magic=_ Structure=)
+		Structure=;
+	};
+	significant_tokens_are 'my @s = CORE::stat _;', q{
+		Word=my Symbol=@s Operator== Word=CORE::stat Magic=_ Structure=;
+	};
+	significant_tokens_are 'my $n = (stat _)[7];', q{
+		Word=my Symbol=$n Operator== Structure=( Word=stat Magic=_ Structure=)
+		Structure=[ Number=7 Structure=] Structure=;
+	};
+	significant_tokens_are 'print &_();', q{
+		Word=print Symbol=&_ Structure=( Structure=) Structure=;
+	};
+
+  TODO: {
+		local $TODO = 'a lone _ outside filetests and stat is lexed as Magic';
+		significant_tokens_are 'sub _ { "x" } print _(), "y";', q{
+			Word=sub Word=_ Structure={ Quote::Double="x" Structure=}
+			Word=print Word=_ Structure=( Structure=) Operator=, Quote::Double="y"
+			Structure=;
+		};
+		significant_tokens_are 'print _("text");', q{
+			Word=print Word=_ Structure=( Quote::Double="text" Structure=)
+			Structure=;
+		};
+		significant_tokens_are 'print _ ("text");', q{
+			Word=print Word=_ Structure=( Quote::Double="text" Structure=)
+			Structure=;
+		};
+		significant_tokens_are 'my %h = (_ => 1);', q{
+			Word=my Symbol=%h Operator== Structure=( Word=_ Operator==> Number=1
+			Structure=) Structure=;
+		};
+		significant_tokens_are 'my $v = __PACKAGE__->_();', q{
+			Word=my Symbol=$v Operator== Word=__PACKAGE__ Operator=-> Word=_
+			Structure=( Structure=) Structure=;
+		};
+		significant_tokens_are 'my $v = $o->_;', q{
+			Word=my Symbol=$v Operator== Symbol=$o Operator=-> Word=_ Structure=;
+		};
+		significant_tokens_are 'my @l = sort _ @x;', q{
+			Word=my Symbol=@l Operator== Word=sort Word=_ Symbol=@x Structure=;
+		};
+		significant_tokens_are 'my $v = $h{_};', q{
+			Word=my Symbol=$v Operator== Symbol=$h Structure={ Word=_ Structure=}
+			Structure=;
+		};
+		significant_tokens_are 'my @v = @h{_, "a"};', q{
+			Word=my Symbol=@v Operator== Symbol=@h Structure={ Word=_ Operator=,
+			Quote::Double="a" Structure=} Structure=;
+		};
+		significant_tokens_are 'my $v = _;', q{
+			Word=my Symbol=$v Operator== Word=_ Structure=;
+		};
+		significant_tokens_are '_+1;', q{
+			Word=_ Operator=+ Number=1 Structure=;
+		};
+	}
+}
+
 
 sub _parse_to_statement {
 	local $Test::Builder::Level = $Test::Builder::Level+1;
@@ -462,6 +545,17 @@ sub _compare_child {
 	isa_ok( $statement->child($childno), $type, "$desc child $childno is a $type");
 	is( $statement->child($childno), $content, "$desc child $childno is 1" );
 
+	return;
+}
+
+sub significant_tokens_are {
+	my ( $code, $expected ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my $got      = join " ",
+	  map +( ref($_) =~ /^PPI::Token::(.+)/ )[0] . "=" . $_->content,
+	  grep $_->significant, $document->tokens;
+	is $got, join( " ", split " ", $expected ), $code;
 	return;
 }
 
