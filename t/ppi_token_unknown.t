@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2328 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2358 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper qw( safe_new test_statement );
@@ -637,6 +637,90 @@ OPERATOR_CAST: {
 		]
 	)
 }
+}
+
+AFTER_A_TERM: {
+	# After a term, * is the multiplication operator, whatever character
+	# follows it (perl -MO=Deparse: length($k) * length($k)).
+	my @length_k = (
+		'PPI::Token::Word'           => 'length',
+		'PPI::Structure::List'       => '($k)',
+		'PPI::Token::Structure'      => '(',
+		'PPI::Statement::Expression' => '$k',
+		'PPI::Token::Symbol'         => '$k',
+		'PPI::Token::Structure'      => ')',
+	);
+	my @times_length_k = ( 'PPI::Token::Operator' => '*', @length_k );
+
+	$TODO = '* after a term is read as a glob';
+	test_statement 'length($k)*length($k)' => [ @length_k, @times_length_k ];
+	test_statement '$x[0]*length($k)' => [
+		'PPI::Token::Symbol'         => '$x',
+		'PPI::Structure::Subscript'  => '[0]',
+		'PPI::Token::Structure'      => '[',
+		'PPI::Statement::Expression' => '0',
+		'PPI::Token::Number'         => '0',
+		'PPI::Token::Structure'      => ']',
+		@times_length_k,
+	];
+	test_statement '$x*length($k)' => [
+		'PPI::Token::Symbol' => '$x',
+		@times_length_k,
+	];
+	test_statement '"a"*length($k)' => [
+		'PPI::Token::Quote::Double' => '"a"',
+		@times_length_k,
+	];
+	test_statement '$h{a}*length($k)' => [
+		'PPI::Token::Symbol'         => '$h',
+		'PPI::Structure::Subscript'  => '{a}',
+		'PPI::Token::Structure'      => '{',
+		'PPI::Statement::Expression' => 'a',
+		'PPI::Token::Word'           => 'a',
+		'PPI::Token::Structure'      => '}',
+		@times_length_k,
+	];
+	test_statement '@{$r}*length($k)' => [
+		'PPI::Token::Cast'      => '@',
+		'PPI::Structure::Block' => '{$r}',
+		'PPI::Token::Structure' => '{',
+		'PPI::Statement'        => '$r',
+		'PPI::Token::Symbol'    => '$r',
+		'PPI::Token::Structure' => '}',
+		@times_length_k,
+	];
+	test_statement 'do { 1 }*length($k)' => [
+		'PPI::Token::Word'      => 'do',
+		'PPI::Structure::Block' => '{ 1 }',
+		'PPI::Token::Structure' => '{',
+		'PPI::Statement'        => '1',
+		'PPI::Token::Number'    => '1',
+		'PPI::Token::Structure' => '}',
+		@times_length_k,
+	];
+	undef $TODO;
+	test_statement '1.5*length($k)' => [
+		'PPI::Token::Number::Float' => '1.5',
+		@times_length_k,
+	];
+	# The } of a block is not the end of a term (perl reads the * in
+	# map { 1 } *foo as the start of a glob).
+	test_statement 'map { 1 } *foo' => [
+		'PPI::Token::Word'      => 'map',
+		'PPI::Structure::Block' => '{ 1 }',
+		'PPI::Token::Structure' => '{',
+		'PPI::Statement'        => '1',
+		'PPI::Token::Number'    => '1',
+		'PPI::Token::Structure' => '}',
+		'PPI::Token::Symbol'    => '*foo',
+	];
+	# A scalar filehandle is not a term: what follows it is the first
+	# element of the list (perl -e 'print $fh *STDOUT' prints the glob).
+	test_statement 'print $fh *STDOUT' => [
+		'PPI::Token::Word'   => 'print',
+		'PPI::Token::Symbol' => '$fh',
+		'PPI::Token::Symbol' => '*STDOUT',
+	];
 }
 
 sub test_varying_whitespace {
