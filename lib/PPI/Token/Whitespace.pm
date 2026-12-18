@@ -356,6 +356,11 @@ sub __TOKENIZER__on_char {
 			return 'Regexp::Match';
 		}
 
+		# Start a match after the } of a block that ends a statement or that
+		# a word like grep takes, because perl expects a term there
+		# (BEGIN { } /x/, grep { } /x/)
+		return "Regexp::Match" if $t->_after_statement_block;
+
 		# Functions and keywords
 		if (
 			$MATCHWORD{$prec}

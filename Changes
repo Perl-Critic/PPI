@@ -1,6 +1,9 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- read a / after the } of a block that ends a statement, or that a word
+	  like grep takes, as the start of a match, as perl does, instead of a
+	  division (GH#67)
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where
