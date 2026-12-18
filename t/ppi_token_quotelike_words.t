@@ -4,13 +4,18 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2425 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2445 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use B qw( perlstring );
 
 use PPI ();
 use Helper 'safe_new';
 
 sub permute_test;
 sub assemble_and_run;
+sub test_statement;
+sub LAST_DOC;
+
+my $LAST_DOC;
 
 my %known_bad = map { $_ => 1 } "qw ' \\' '", "qw ( \\( )", "qw ( \\) )", "qw / \\/ /", "qw 1 a \\1 1", "qw < \\< >", "qw < \\> >", "qw [ \\[ ]", "qw [ \\] ]", "qw \" \\\" \"", "qw a \\a a", "qw { \\{ }", "qw { \\} }", "qw# \\# #", "qw#\\##", "qw#\n\\#\n#", "qw' \\' '", "qw'\\''", "qw'\f\\'\f'", "qw'\n\\'\n'", "qw'\t\\'\t'", "qw( \\( )", "qw( \\) )", "qw( \\\\ )", "qw(\\()", "qw(\\))", "qw(\f\\(\f)", "qw(\f\\)\f)", "qw(\n\\(\n)", "qw(\n\\)\n)", "qw(\n\\\\\n)", "qw(\t\\(\t)", "qw(\t\\)\t)", "qw/ \\/ /", "qw/\\//", "qw/\f\\/\f/", "qw/\n\\/\n/", "qw/\t\\/\t/", "qw< \\< >", "qw< \\> >", "qw<\\<>", "qw<\\>>", "qw<\f\\<\f>", "qw<\f\\>\f>", "qw<\n\\<\n>", "qw<\n\\>\n>", "qw<\t\\<\t>", "qw<\t\\>\t>", "qw[ \\[ ]", "qw[ \\] ]", "qw[\\[]", "qw[\\]]", "qw[\f\\[\f]", "qw[\f\\]\f]", "qw[\n\\[\n]", "qw[\n\\]\n]", "qw[\t\\[\t]", "qw[\t\\]\t]", "qw\" \\\" \"", "qw\"\\\"\"", "qw\"\f\\\"\f\"", "qw\"\n\\\"\n\"", "qw\"\t\\\"\t\"", "qw\f'\f\\'\f'", "qw\f(\f\\(\f)", "qw\f(\f\\)\f)", "qw\f/\f\\/\f/", "qw\f<\f\\<\f>", "qw\f<\f\\>\f>", "qw\f[\f\\[\f]", "qw\f[\f\\]\f]", "qw\f\"\f\\\"\f\"", "qw\f{\f\\{\f}", "qw\f{\f\\}\f}", "qw\n'\n\\'\n'", "qw\n(\n\\(\n)", "qw\n(\n\\)\n)", "qw\n/\n\\/\n/", "qw\n<\n\\<\n>", "qw\n<\n\\>\n>", "qw\n[\n\\[\n]", "qw\n[\n\\]\n]", "qw\n\"\n\\\"\n\"", "qw\na\n\\a\na", "qw\n{\n\\{\n}", "qw\n{\n\\}\n}", "qw\t'\t\\'\t'", "qw\t(\t\\(\t)", "qw\t(\t\\)\t)", "qw\t/\t\\/\t/", "qw\t<\t\\<\t>", "qw\t<\t\\>\t>", "qw\t[\t\\[\t]", "qw\t[\t\\]\t]", "qw\t\"\t\\\"\t\"", "qw\t{\t\\{\t}", "qw\t{\t\\}\t}", "qw{ \\{ }", "qw{ \\} }", "qw{\\{}", "qw{\\}}", "qw{\f\\{\f}", "qw{\f\\}\f}", "qw{\n\\{\n}", "qw{\n\\}\n}", "qw{\t\\{\t}", "qw{\t\\}\t}";
 
@@ -97,6 +102,69 @@ LITERAL: {
 	assemble_and_run "\n", ['a'], $bs, '',   ' ',  $bs, ['a'];
 }
 
+$TODO = "GH#126: the line break after a comment is the delimiter";
+test_statement <<"CODE",
+qw # comment
+( a )
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n( a )",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n( a )",
+  ],
+  "comment then parens";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of comment then parens";
+
+test_statement <<"CODE",
+qw # comment
+/ a /
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n/ a /",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n/ a /",
+  ],
+  "comment then slashes";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of comment then slashes";
+
+test_statement <<"CODE",
+qw  # comment
+[ a ]
+CODE
+  [
+	"PPI::Statement"               => "qw  # comment\n[ a ]",
+	"PPI::Token::QuoteLike::Words" => "qw  # comment\n[ a ]",
+  ],
+  "extra space before comment";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of extra space before comment";
+
+test_statement <<"CODE",
+qw # c1
+# c2
+( a )
+CODE
+  [
+	"PPI::Statement"               => "qw # c1\n# c2\n( a )",
+	"PPI::Token::QuoteLike::Words" => "qw # c1\n# c2\n( a )",
+  ],
+  "multiple comment lines";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  ["a"], "literal() of multiple comment lines";
+
+test_statement <<"CODE",
+qw # comment
+{ a b }
+CODE
+  [
+	"PPI::Statement"               => "qw # comment\n{ a b }",
+	"PPI::Token::QuoteLike::Words" => "qw # comment\n{ a b }",
+  ],
+  "comment then braces";
+is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ],
+  [ "a", "b" ], "literal() of comment then braces";
+undef $TODO;
+
 sub execute_test {
 	my ( $code, $expected, $msg ) = @_;
 
@@ -138,3 +206,44 @@ sub permute_test {
 
 	return;
 }
+
+sub one_line_explain {
+	my ($data) = @_;
+	my @explain = explain $data;
+	s/\n//g for @explain;
+	return join "", @explain;
+}
+
+sub main_level_line {
+	return "" if not $TODO;
+	my @outer_final;
+	my $level = 0;
+	while ( my @outer = caller( $level++ ) ) {
+		@outer_final = @outer;
+	}
+	return "l $outer_final[2] - ";
+}
+
+sub test_statement {
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my ( $code, $expected, $msg ) = @_;
+	$msg = perlstring $code if !defined $msg;
+
+	my $d      = safe_new \$code;
+	my $tokens = $d->find( sub { $_[1]->significant } );
+	$tokens = [ map { ref($_), $_->content } @$tokens ];
+
+	if ( $expected->[0] !~ /^PPI::Statement/ ) {
+		$expected = [ "PPI::Statement", $code, @$expected ];
+	}
+	my $ok = is_deeply( $tokens, $expected, main_level_line . $msg );
+	if ( !$ok ) {
+		diag ">>> $code -- $msg\n";
+		diag one_line_explain $tokens;
+		diag one_line_explain $expected;
+	}
+
+	return $LAST_DOC = $d;
+}
+
+sub LAST_DOC { $LAST_DOC }

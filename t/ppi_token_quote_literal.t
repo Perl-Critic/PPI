@@ -4,11 +4,16 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 23 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 27 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 use B qw( perlstring );
 
 use PPI ();
 use Helper 'safe_new';
+
+sub test_statement;
+sub LAST_DOC;
+
+my $LAST_DOC;
 
 STRING: {
 	my $Document = safe_new \"print q{foo}, q!bar!, q <foo>, q((foo));";
@@ -32,6 +37,21 @@ LITERAL: {
 	is( $literal->[2]->literal, 'foo',   '->literal returns as expected' );
 	is( $literal->[3]->literal, '(foo)', '->literal returns as expected' );
 }
+
+$TODO = "GH#126: the line break after a comment is the delimiter";
+test_statement <<"CODE",
+q # c
+(foo);
+CODE
+  [
+	"PPI::Statement"             => "q # c\n(foo);",
+	"PPI::Token::Quote::Literal" => "q # c\n(foo)",
+	"PPI::Token::Structure"      => ";",
+  ],
+  "a comment before the delimiter stays in the token";
+is LAST_DOC->find_first("PPI::Token::Quote::Literal")->string, "foo",
+  "->string after a comment before the delimiter";
+undef $TODO;
 
 test_statement(
 	"use 'SomeModule';",
@@ -97,5 +117,7 @@ sub test_statement {
 		diag one_line_explain $expected;
 	}
 
-	return;
+	return $LAST_DOC = $d;
 }
+
+sub LAST_DOC { $LAST_DOC }
