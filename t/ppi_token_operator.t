@@ -4,11 +4,13 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3068 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3092 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
 use Helper 'safe_new';
+
+sub significant_tokens_are;
 
 FIND_ONE_OP: {
 	my $source = '$a = .987;';
@@ -734,4 +736,61 @@ OPERATORS_PLUS_MINUS: {
         local $TODO = "(1)-2 not parsed correctly";
         is( ref $ops, 'ARRAY', "found operator $op" );
     }
+}
+
+MINUS_AFTER_TERM: {
+	# A closing ) or ] ends a term, and so does a number of any kind, so perl
+	# reads the - after it as the subtraction operator.
+	local $TODO = "a - after: ), ], a float or a non-decimal number "
+	  . "is read as a negative number";
+	significant_tokens_are '$x[1]-2',
+	  [
+		Symbol    => '$x',
+		Structure => "[",
+		Number    => 1,
+		Structure => "]",
+		Operator  => "-",
+		Number    => 2,
+	  ];
+	significant_tokens_are '1.5-2',
+	  [ "Number::Float" => "1.5", Operator => "-", Number => 2 ];
+	significant_tokens_are '1e3-2',
+	  [ "Number::Exp" => "1e3", Operator => "-", Number => 2 ];
+	significant_tokens_are '0x10-2',
+	  [ "Number::Hex" => "0x10", Operator => "-", Number => 2 ];
+	significant_tokens_are '010-2',
+	  [ "Number::Octal" => "010", Operator => "-", Number => 2 ];
+	significant_tokens_are '0b1-2',
+	  [ "Number::Binary" => "0b1", Operator => "-", Number => 2 ];
+	significant_tokens_are '(1)-length',
+	  [
+		Structure => "(",
+		Number    => 1,
+		Structure => ")",
+		Operator  => "-",
+		Word      => "length",
+	  ];
+	significant_tokens_are 'my $a = length($eExp)-1;',
+	  [
+		Word      => "my",
+		Symbol    => '$a',
+		Operator  => "=",
+		Word      => "length",
+		Structure => "(",
+		Symbol    => '$eExp',
+		Structure => ")",
+		Operator  => "-",
+		Number    => 1,
+		Structure => ";",
+	  ];
+}
+
+sub significant_tokens_are {
+	my ( $code, $expected ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my @got      = map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ),
+	  grep $_->significant, $document->tokens;
+	is_deeply \@got, $expected, $code;
+	return;
 }
