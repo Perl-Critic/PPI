@@ -96,14 +96,19 @@ jobs:
       # XS modules depend on.
       - name: name the prereq cache
         id: cache-key
-        run: >
-          echo "key=prereqs-${{ matrix.shard }}-$(date +%G-%V)-$(perl -V | sha1sum | cut -c1-12)-${{ hashFiles('xt/cpanfile') }}"
-          >> "$GITHUB_OUTPUT"
+        run: |
+          week="prereqs-${{ matrix.shard }}-$(date +%G-%V)-$(perl -V | sha1sum | cut -c1-12)"
+          echo "week=$week" >> "$GITHUB_OUTPUT"
+          echo "key=$week-${{ hashFiles('xt/cpanfile') }}" >> "$GITHUB_OUTPUT"
+      # When the shard's prereqs changed during the week, with the list of
+      # dependents or the PPI under test, its newest cache of that week is
+      # restored, and the install below only adds what is missing.
       - uses: actions/cache/restore@v6
         id: cache
         with:
           path: local
           key: ${{ steps.cache-key.outputs.key }}
+          restore-keys: ${{ steps.cache-key.outputs.week }}-
       # some prereqs always fail to install, and Test::DependentModules
       # retries the ones that are missing, so a failure here isn't fatal
       - name: install dep prereqs
