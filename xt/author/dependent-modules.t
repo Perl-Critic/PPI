@@ -25,6 +25,13 @@ if ( my $limit = $ENV{PERL_TEST_DM_TIMEOUT} ) {
     *Test::DependentModules::run3 = $new_run3;
 }
 
+# Keeps CPAN.pm from installing the modules that the dependents and their
+# prereqs only recommend, because it builds them anew in every test round, which
+# takes minutes for the likes of PDL and Prima.  The shard's own install of the
+# prereqs leaves them out as well.
+Test::DependentModules::_load_cpan();
+$CPAN::Config->{recommends_policy} = 0;
+
 my @deps = split /\n/, io("xt/dependents")->all;
 test_modules @deps;
 
