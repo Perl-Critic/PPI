@@ -129,12 +129,14 @@ jobs:
             PERL5LIB=$GITHUB_WORKSPACE/$dir/lib:$GITHUB_WORKSPACE/local/lib/perl5 perl -MPPI -e 'print "$INC{q{PPI.pm}} $PPI::VERSION\n"'
           done
       # TEST_SHARD_MINUTES leaves an hour of timeout-minutes for the setup
-      # and for a retest that takes longer than test_shard expects
+      # and for a retest that takes longer than test_shard expects.
+      # PERL_TEST_DM_TIMEOUT is the limit in seconds for a dependent's build
+      # and for its tests, which take about 3 minutes at most unless they hang.
       - name: Test Dependents
         env:
           TEST_DEPENDENTS: 1
           PERL_TEST_DM_PROCESSES: 4
-          PERL_TEST_DM_TIMEOUT: 1200
+          PERL_TEST_DM_TIMEOUT: 600
           TEST_SHARD_MINUTES: 270
         run: |
           export PATH=$GITHUB_WORKSPACE/local/bin:$PATH
