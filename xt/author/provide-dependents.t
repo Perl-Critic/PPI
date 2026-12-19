@@ -27,6 +27,12 @@ sub run {
 	  "a run started by hand makes a new list when the last is older";
 	is list_of_run( "workflow_dispatch", 6, 2 ), "new",
 	  "a run with fewer levels of dependents makes a new list";
+	my $todo = todo "scheduled runs give no levels and reuse lists as well";
+	is eval { list_of_run( "workflow_dispatch", 6 ) }, "reused",
+	  "a run that gives no levels of dependents tests the default ones";
+	is eval { list_of_run( "schedule", 6 ) }, "new",
+	  "a scheduled run makes a new list, for the week's other runs to reuse";
+	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;
