@@ -8,7 +8,7 @@ use Test::More tests => 2508 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
-use Helper 'safe_new';
+use Helper qw( safe_new strip_ws_padding test_statement_end );
 
 
 HASH_CONSTRUCTORS_DONT_CONTAIN_PACKAGES_RT52259: {
@@ -98,16 +98,10 @@ PERL_5_12_SYNTAX: {
 		for my $version_pair ( @versions ) {
 			for my $block_pair ( @blocks ) {
 				my @test = prepare_package_test( $version_pair, $block_pair, $name );
-				test_package_blocks( @test );
+				test_statement_end "PPI::Statement::Package", @test;
 			}
 		}
 	}
-}
-
-sub strip_ws_padding {
-	my ( $string ) = @_;
-	$string =~ s/(^\s+|\s+$)//g;
-	return $string;
 }
 
 sub prepare_package_test {
@@ -126,27 +120,4 @@ sub prepare_package_test {
 	];
 
 	return ( $code, $expected_package_tokens );
-}
-
-sub test_package_blocks {
-	my ( $code, $expected_package_tokens ) = @_;
-
-	subtest "'$code'", sub {
-
-	my $Document = safe_new \"$code 999;";
-	is(     $Document->schildren, 2, "correct number of statements in document" );
-	isa_ok( $Document->schild(0), 'PPI::Statement::Package', "entire code" );
-
-	# first child is the package statement
-	my $got_tokens = [ map { [ ref $_, "$_" ] } $Document->schild(0)->schildren ];
-	is_deeply( $got_tokens, $expected_package_tokens, "tokens as expected" );
-
-	# second child not swallowed up by the first
-	isa_ok( $Document->schild(1), 'PPI::Statement', "code prior statement end recognized" );
-	isa_ok( eval { $Document->schild(1)->schild(0) }, 'PPI::Token::Number', "inner code" );
-	is(     eval { $Document->schild(1)->schild(0) }, '999', "number correct"  );
-
-	};
-
-	return;
 }

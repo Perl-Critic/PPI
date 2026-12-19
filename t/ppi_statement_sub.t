@@ -8,7 +8,7 @@ use Test::More tests => 1281 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
-use Helper qw( safe_new test_sub_as );
+use Helper qw( safe_new strip_ws_padding test_statement_end test_sub_as );
 
 NAME: {
 	for my $test (
@@ -214,15 +214,9 @@ KEYWORDS_AS_SUB_NAMES: {
 	for my $name ( @names ) {
 		for my $block_pair ( @blocks ) {
 			my @test = prepare_sub_test( $block_pair, $name );
-			test_subs( @test );
+			test_statement_end "PPI::Statement::Sub", @test;
 		}
 	}
-}
-
-sub strip_ws_padding {
-	my ( $string ) = @_;
-	$string =~ s/(^\s+|\s+$)//g;
-	return $string;
 }
 
 sub prepare_sub_test {
@@ -239,26 +233,4 @@ sub prepare_sub_test {
 	];
 
 	return ( $code, $expected_sub_tokens );
-}
-
-sub test_subs {
-	my ( $code, $expected_sub_tokens ) = @_;
-
-	subtest "'$code'", => sub {
-
-	my $Document = safe_new \"$code 999;";
-	is(     $Document->schildren, 2, "number of statements in document" );
-	isa_ok( $Document->schild(0), 'PPI::Statement::Sub', "entire code" );
-
-	my $got_tokens = [ map { [ ref $_, "$_" ] } $Document->schild(0)->schildren ];
-	is_deeply( $got_tokens, $expected_sub_tokens, "$code tokens as expected" );
-
-	# second child not swallowed up by the first
-	isa_ok( $Document->schild(1), 'PPI::Statement', "prior statement end recognized" );
-	isa_ok( eval { $Document->schild(1)->schild(0) }, 'PPI::Token::Number', "inner code" );
-	is(     eval { $Document->schild(1)->schild(0) }, '999', "number correct"  );
-
-	};
-
-	return;
 }

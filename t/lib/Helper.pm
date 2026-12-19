@@ -16,8 +16,10 @@ our @EXPORT_OK = qw(
   LAST_DOC
   safe_new
   significant_tokens_are
+  strip_ws_padding
   test_document
   test_statement
+  test_statement_end
   test_sub_as
 );
 
@@ -201,6 +203,47 @@ sub test_sub_as {
 		ok !$statement->block, "$code: has no block";
 	}
 	return;
+}
+
+=head1 test_statement_end $class, $code, \@expected_children
+
+	test_statement_end "PPI::Statement::Sub", "sub f;",
+	  [ [ "PPI::Token::Word", "sub" ], [ "PPI::Token::Word", "f" ], [ "PPI::Token::Structure", ";" ] ];
+
+Parses the code with " 999;" behind it, in a subtest named after the code,
+and checks that the code is one statement of the given class, that its
+significant children have the given classes and contents, and that the 999
+starts a statement of its own.
+
+=cut
+
+sub test_statement_end {
+	my ( $class, $code, $expected_children ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	subtest "'$code'" => sub {
+		my $document = safe_new \"$code 999;";
+		my ( $statement, $next ) = $document->schildren;
+		is scalar( $document->schildren ), 2, "two statements in document";
+		isa_ok $statement, $class, "entire code";
+		is_deeply [ map [ ref $_, "$_" ], $statement->schildren ],
+		  $expected_children, "$code tokens as expected";
+		isa_ok $next, "PPI::Statement", "prior statement end recognized";
+		isa_ok eval { $next->schild(0) }, "PPI::Token::Number", "inner code";
+		is eval { $next->schild(0) }, "999", "number correct";
+	};
+	return;
+}
+
+=head1 strip_ws_padding $string
+
+Returns the string without its leading and trailing whitespace.
+
+=cut
+
+sub strip_ws_padding {
+	my ($string) = @_;
+	$string =~ s/(^\s+|\s+$)//g;
+	return $string;
 }
 
 1;
