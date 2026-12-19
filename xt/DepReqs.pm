@@ -20,6 +20,7 @@ use File::Temp 'tempdir';
 use File::Basename 'basename';
 use IPC::System::Simple 'capturex';
 use Devel::Confess;
+use Digest::MD5 'md5';
 
 use constant DEFAULT_MAX_LEVEL => 10;
 use constant RETESTS           => 3;
@@ -205,7 +206,7 @@ sub write_dependents ( $class, $max_level ) {
 
 sub prepare_shard ( $class, $index, $count ) {
 	my @all  = io("xt/dependents")->chomp->slurp;
-	my @mine = @all[ grep $_ % $count == $index, 0 .. $#all ];
+	my @mine = grep $class->shard_of( $_, $count ) == $index, @all;
 	say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
 	require Test::DependentModules;
@@ -236,6 +237,11 @@ sub prepare_shard ( $class, $index, $count ) {
 	  scalar @known, scalar @install;
 	return;
 }
+
+# Picks the shard from the dist's name instead of its place in the list, so that
+# a dist joining or leaving the list keeps the others in their shards, and each
+# shard's cached prereqs still fit.
+sub shard_of ( $class, $dist, $count ) { unpack( "N", md5($dist) ) % $count }
 
 # Lists the modules that the PPI under test and the base load, because the
 # dependents only pull in the prereqs of the released PPI, so a PPI that adds or
