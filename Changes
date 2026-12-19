@@ -1,6 +1,8 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- fix misparse of a comment between a quote operator and its
+	  delimiter, or between the two parts of s and tr (GH#126, GH#487)
 
 1.294   2026-12-17 18:52:03Z
 	- switch from Params::Util to Params::SomeUtil, fixing a bug where
