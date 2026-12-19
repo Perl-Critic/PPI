@@ -43,7 +43,7 @@ provided by L<PPI::Statement>, L<PPI::Node> and L<PPI::Element>.
 use strict;
 use PPI::Statement ();
 
-our $VERSION = '1.295';
+our $VERSION = '1.296';
 
 our @ISA = "PPI::Statement";
 

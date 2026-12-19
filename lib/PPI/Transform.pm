@@ -21,7 +21,7 @@ use List::Util    ();
 use PPI::Document ();
 use Params::SomeUtil qw{_INSTANCE _CLASS _CODE _SCALAR0};
 
-our $VERSION = '1.295';
+our $VERSION = '1.296';
 
 
 

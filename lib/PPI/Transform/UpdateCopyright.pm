@@ -31,7 +31,7 @@ use strict;
 use Params::SomeUtil qw{_STRING};
 use PPI::Transform ();
 
-our $VERSION = '1.295';
+our $VERSION = '1.296';
 
 
 

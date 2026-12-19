@@ -24,7 +24,7 @@ of this class.
 use strict;
 use Params::SomeUtil qw{_INSTANCE};
 
-our $VERSION = '1.295';
+our $VERSION = '1.296';
 
 
 =head1 METHODS

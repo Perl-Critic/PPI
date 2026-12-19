@@ -45,7 +45,7 @@ use Scalar::Util qw{refaddr reftype blessed};
 use Params::SomeUtil qw{_INSTANCE _ARRAY};
 use PPI::Util    ();
 
-our $VERSION = '1.295';
+our $VERSION = '1.296';
 
 use overload 'bool' => \&PPI::Util::TRUE;
 use overload '=='   => 'equal';
