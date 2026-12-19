@@ -117,11 +117,13 @@ sub run ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
 # The list changes little from day to day, so one an earlier run made in the
 # last week will do.  MetaCPAN's reverse dependencies are also sometimes down
 # for longer than the retries in fetch last, and then an older list will do.
-sub provide_dependents ( $class, $max_level ) {
+# A scheduled run makes a new list anyway, for the week's other runs to reuse.
+sub provide_dependents ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
 	my $earlier = $class->newest_earlier_list("new-dependents");
 	return $class->reuse_list( $earlier, "it is less than a week old" )
 	  if $earlier
 	  and $max_level == DEFAULT_MAX_LEVEL
+	  and not $class->is_scheduled
 	  and $class->is_from_last_week($earlier);
 
 	my $fallback  = $earlier // $class->newest_earlier_list("dependents");
@@ -152,6 +154,8 @@ sub newest_earlier_list ( $class, $name ) {
 	  $artifacts->{artifacts}->@*;
 	return $newest;
 }
+
+sub is_scheduled ($class) { ( $github{EVENT_NAME} // "" ) eq "schedule" }
 
 sub is_from_last_week ( $class, $artifact ) {
 	my $created =
