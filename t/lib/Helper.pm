@@ -5,10 +5,21 @@ use warnings;
 
 use parent 'Exporter';
 use Test::More;
+use B 'perlstring';
 
 use PPI::Document ();
+use PPI::Dumper   ();
 
-our @EXPORT_OK = qw( check_with  safe_new );
+our @EXPORT_OK = qw(
+  check_with
+  LAST_DOC
+  safe_new
+  significant_tokens_are
+  test_document
+  test_statement
+);
+
+my $LAST_DOC;
 
 =head1 safe_new @args
 
@@ -52,6 +63,116 @@ sub check_with {
 	my ( $code, $checker ) = @_;
 	local $_ = safe_new \$code;
 	return $checker->();
+}
+
+=head1 test_statement $code, \@expected, $msg
+
+	test_statement "1;", [ "PPI::Token::Number" => "1", "PPI::Token::Structure" => ";" ];
+
+Parses the code with safe_new and compares the class and content of each
+significant element with the pairs in @expected. Unless @expected starts with
+a PPI::Statement pair, a PPI::Statement pair for the whole code is put in
+front of it. The test is named after $msg, or after the code if it is
+undefined. Returns the document, which LAST_DOC returns until the next call.
+
+=cut
+
+sub test_statement {
+	my ( $code, $expected, $msg ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	$expected = [ "PPI::Statement", $code, @{$expected} ]
+	  if $expected->[0] !~ /^PPI::Statement/;
+	return significant_elements_are( $code, $expected, $msg, safe_new \$code );
+}
+
+=head1 test_document \@new_args, $code, \@expected, $msg
+
+	test_document [ feature_mods => { signatures => 1 } ], "sub f($x) {}", [ ... ];
+
+Like test_statement, but parses the code with PPI::Document->new, passing
+@new_args along, and adds no tests for that and no PPI::Statement pair.
+@new_args can be left out.
+
+=cut
+
+sub test_document {
+	my $args = ref $_[0] eq "ARRAY" ? shift : [];
+	my ( $code, $expected, $msg ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	die explain $@ unless    #
+	  my $document = PPI::Document->new( \$code, @{$args} );
+	return significant_elements_are( $code, $expected, $msg, $document );
+}
+
+sub significant_elements_are {
+	my ( $code, $expected, $msg, $document ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $elements = $document->find( sub { $_[1]->significant } );
+	my @got      = map +( ref $_, $_->content ), @{$elements};
+	return pairs_are( $document, \@got, $expected, $code, $msg );
+}
+
+sub pairs_are {
+	my ( $document, $got, $expected, $code, $msg ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	$LAST_DOC = $document;
+	$msg      = perlstring $code if not defined $msg;
+	return $document if    #
+	  is_deeply $got, $expected, main_level_line() . $msg;
+	diag ">>> $code -- $msg\n";
+	diag +PPI::Dumper->new($document)->string;
+	diag "GOT: " . one_line_explain($got);
+	diag "EXP: " . one_line_explain($expected);
+	return $document;
+}
+
+sub main_level_line {
+	return "" if not Test::More->builder->in_todo;
+	my @outer_final;
+	my $level = 0;
+	while ( my @outer = caller( $level++ ) ) {
+		@outer_final = @outer;
+	}
+	return "l $outer_final[2] - ";
+}
+
+sub one_line_explain {
+	my ($data) = @_;
+	my @explain = explain $data;
+	s/\n//g for @explain;
+	return join "", @explain;
+}
+
+=head1 LAST_DOC
+
+	test_statement "qw( a b );", [ ... ];
+	is_deeply [ LAST_DOC->find_first("PPI::Token::QuoteLike::Words")->literal ], [ "a", "b" ];
+
+Returns the document that the last test_statement, test_document or
+significant_tokens_are call parsed, for further checks on it.
+
+=cut
+
+sub LAST_DOC { $LAST_DOC }
+
+=head1 significant_tokens_are $code, \@expected
+
+	significant_tokens_are "1-2", [ Number => 1, Operator => "-", Number => 2 ];
+
+Parses the code with safe_new and compares the class, without its
+PPI::Token:: prefix, and the content of each significant token with the
+pairs in @expected. The test is named after the code. Returns the document,
+which LAST_DOC returns until the next call.
+
+=cut
+
+sub significant_tokens_are {
+	my ( $code, $expected ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $document = safe_new \$code;
+	my @got      = map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ),
+	  grep $_->significant, $document->tokens;
+	return pairs_are( $document, \@got, $expected, $code );
 }
 
 1;

@@ -8,9 +8,7 @@ use Test::More tests => 3126 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
-use Helper 'safe_new';
-
-sub significant_tokens_are;
+use Helper qw( safe_new significant_tokens_are );
 
 FIND_ONE_OP: {
 	my $source = '$a = .987;';
@@ -855,14 +853,4 @@ MINUS_AFTER_MODULE_VERSION: {
 		Structure       => ";",
 		Structure       => "}",
 	];
-}
-
-sub significant_tokens_are {
-	my ( $code, $expected ) = @_;
-	local $Test::Builder::Level = $Test::Builder::Level + 1;
-	my $document = safe_new \$code;
-	my @got      = map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ),
-	  grep $_->significant, $document->tokens;
-	is_deeply \@got, $expected, $code;
-	return;
 }
