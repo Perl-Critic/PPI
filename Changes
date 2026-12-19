@@ -1,6 +1,6 @@
 Revision history for Perl extension PPI
 
-{{$NEXT}}
+1.295   2026-12-19 02:51:54Z
 	- fix misparse of - after a term as a negative number, as in
 	  length($x)-1 or 1.5-2 (GH#43)
 
