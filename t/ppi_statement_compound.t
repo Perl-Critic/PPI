@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 53 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 65 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
@@ -36,6 +36,19 @@ LABEL: for     my $x    (@foo) { }
 LABEL: foreach my $x    (@foo) { }
 LABEL: for     state $x (@foo) { }
 LABEL: foreach state $x (@foo) { }
+
+       for     ( $x, $y )       (@foo) { }
+       foreach ( $x, $y )       (@foo) { }
+       for     my ( $x, $y )    (@foo) { }
+       foreach my ( $x, $y )    (@foo) { }
+       for     state ( $x, $y ) (@foo) { }
+       foreach state ( $x, $y ) (@foo) { }
+LABEL: for     ( $x, $y )       (@foo) { }
+LABEL: foreach ( $x, $y )       (@foo) { }
+LABEL: for     my ( $x, $y )    (@foo) { }
+LABEL: foreach my ( $x, $y )    (@foo) { }
+LABEL: for     state ( $x, $y ) (@foo) { }
+LABEL: foreach state ( $x, $y ) (@foo) { }
 
        for              qw{foo} { }
        foreach          qw{foo} { }
@@ -69,7 +82,7 @@ LABEL: foreach (my $x = 0    ; $x < 1; $x++) { }
 END_PERL
 
 	my $statements = $Document->find('Statement::Compound');
-	is( scalar @{$statements}, 50, 'Found the 50 test statements' );
+	is( scalar @{$statements}, 62, 'Found the 62 test statements' );
 
 	is( $statements->[0]->type, 'while', q<Type of while is "while"> );
 	is( $statements->[1]->type, 'while', q<Type of until is "while"> );
@@ -78,12 +91,12 @@ END_PERL
 	is( $statements->[4]->type, 'if',    q<Type of if is "if"> );
 	is( $statements->[5]->type, 'if',    q<Type of unless is "if"> );
 
-	foreach my $index (6..37) {
+	foreach my $index (6..49) {
 		my $statement = $statements->[$index];
 		is( $statement->type, 'foreach', qq<Type is "foreach": $statement> );
 	}
 
-	foreach my $index (38..49) {
+	foreach my $index (50..61) {
 		my $statement = $statements->[$index];
 		is( $statement->type, 'for', qq<Type is "for": $statement> );
 	}
