@@ -95,7 +95,7 @@ use PPI::Node      ();
 use PPI::Exception ();
 use PPI::Singletons '%_PARENT';
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Node";
 

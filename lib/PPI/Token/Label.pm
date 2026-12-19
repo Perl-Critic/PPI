@@ -29,7 +29,7 @@ L<PPI::Token> and L<PPI::Element> classes.
 use strict;
 use PPI::Token ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Token";
 

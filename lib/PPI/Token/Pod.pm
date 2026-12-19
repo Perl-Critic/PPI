@@ -28,7 +28,7 @@ use strict;
 use Params::SomeUtil qw{_INSTANCE};
 use PPI::Token   ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Token";
 

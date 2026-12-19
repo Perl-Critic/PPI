@@ -22,7 +22,7 @@ use Carp          ();
 use Params::SomeUtil qw{_STRING _INSTANCE};
 use PPI::Document ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = 'PPI::Document';
 

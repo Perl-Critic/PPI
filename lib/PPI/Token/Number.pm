@@ -32,7 +32,7 @@ in the various types that Perl supports.
 use strict;
 use PPI::Token ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Token";
 

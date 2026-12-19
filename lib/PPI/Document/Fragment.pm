@@ -21,7 +21,7 @@ within it, and it does not represent a scope.
 use strict;
 use PPI::Document ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = 'PPI::Document';
 

@@ -34,7 +34,7 @@ L<PPI::Element> methods.
 use strict;
 use PPI::Structure ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Structure::List";
 

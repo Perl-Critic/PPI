@@ -25,7 +25,7 @@ use Params::SomeUtil qw{_INSTANCE};
 use PPI::Element   ();
 use PPI::Exception ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = 'PPI::Element';
 

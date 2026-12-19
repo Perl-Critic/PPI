@@ -35,7 +35,7 @@ use List::Util     ();
 use Params::SomeUtil qw{_INSTANCE};
 use PPI::Statement ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Statement";
 
