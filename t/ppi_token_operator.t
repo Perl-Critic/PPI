@@ -790,7 +790,6 @@ MINUS_AFTER_NUMBER_THAT_IS_NO_MODULE_VERSION: {
 MINUS_AFTER_MODULE_VERSION: {
 	# The import list of a use or no statement starts after the module's
 	# version, so a - after the version starts an argument.
-	local $TODO = "a - after a module version is read as a subtraction";
 	significant_tokens_are 'use Sub::Exporter 0.979 -setup => {};' => [
 		Word            => "use",
 		Word            => "Sub::Exporter",

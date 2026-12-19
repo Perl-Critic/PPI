@@ -57,7 +57,6 @@ END_PERL
 
 
 MODULE_VERSION_BEFORE_DASHED_ARGUMENT: {
-	local $TODO = "a - after a module version is read as a subtraction";
 	my $document = safe_new \<<'END_PERL';
 use Float::Version 0.979 -setup => { exports => ['x'] };
 use Integer::Version 1 -setup;

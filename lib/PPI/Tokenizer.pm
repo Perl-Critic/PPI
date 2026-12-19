@@ -807,6 +807,13 @@ sub _opcontext {
 	return '' if not $p0;
 	my $c0     = ref $p0;
 
+	# The import list of a use or no statement starts after the module's
+	# version. A number is that version if whitespace, a ; or a brace follows
+	# it, and otherwise an argument, as in use Mod 1.5-2, which imports -0.5.
+	return 'operand'
+	  if $p0->isa('PPI::Token::Number') and $self->_after_use_module    #
+	  and !( $self->{token} || $self->_last_token )->significant;
+
 	# Map the obvious cases
 	return $OBVIOUS_CLASS{$c0}   if defined $OBVIOUS_CLASS{$c0};
 	# Expect an operator after any number. %OBVIOUS_CLASS only knows the
@@ -822,6 +829,19 @@ sub _opcontext {
 
 	# Otherwise, we don't know
 	return ''
+}
+
+# True after the module name of a use or no statement, and after the version
+# that may follow the name, as in use Mod 1.2. The import list starts there.
+sub _after_use_module {
+	my ( $self ) = @_;
+	my @prev = $self->_previous_significant_tokens(4);
+	shift @prev if @prev and $prev[0]->isa('PPI::Token::Number');
+	my ( $module, $use, $before ) = @prev;
+	return '' if !$use or !$module->isa('PPI::Token::Word') or !$use->isa('PPI::Token::Word')
+	  or ( $use->content ne 'use' and $use->content ne 'no' );
+	return 1 if not $before or $before->isa('PPI::Token::Label');
+	return $before->isa('PPI::Token::Structure') && $before->content =~ /\A[;{}]\z/;
 }
 
 # Assuming we are currently parsing the word 'x', return true

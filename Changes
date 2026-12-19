@@ -1,6 +1,8 @@
 Revision history for Perl extension PPI
 
 {{$NEXT}}
+	- fix misparse of - after a module version as a subtraction, as in
+	  use Sub::Exporter 0.979 -setup (GH#495)
 
 1.295   2026-12-19 02:51:54Z
 	- fix misparse of - after a term as a negative number, as in
