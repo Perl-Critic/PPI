@@ -21,13 +21,11 @@ sub run {
 	die "could not enter $dir: $!" unless    #
 	  chdir $dir;
 
-	my $todo = todo "reused lists keep the dists that were excluded later";
 	is list_from_repository("Acme-Example\nPerl-Critic\nRPerl\n"),
 	  "Perl-Critic\n", "a list from the repository loses its excluded dists";
 	is list_from_earlier_run("Perl-Critic\nPerl-Tidy\nWebSocket\n"),
 	  "Perl-Critic\nPerl-Tidy\n",
 	  "a list from an earlier run loses its excluded dists";
-	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;

@@ -165,6 +165,7 @@ sub reuse_list ( $class, $artifact, $reason ) {
 	my $zip = $class->fetch( $storage->{headers}{location} )->{content};
 	die "unzipping the list of run $run failed: $UnzipError\n" unless    #
 	  unzip \$zip => "xt/dependents", Name => $artifact->{name};
+	$class->drop_excluded;
 	return $class->report( "This run tests the dependents listed by run $run"
 		  . " at $artifact->{created_at}, because $reason." );
 }
@@ -179,9 +180,20 @@ sub report ( $class, $message ) {
 # resort.  Refresh it now and then from a run's new-dependents artifact.
 sub reuse_committed_list ($class) {
 	io("xt/committed-dependents")->copy("xt/dependents");
+	$class->drop_excluded;
 	return $class->report( "This run tests the dependents in"
 		  . " xt/committed-dependents, because MetaCPAN failed"
 		  . " and no earlier run kept a list." );
+}
+
+# Drops the dists that were excluded after the reused list was made, so that an
+# exclusion works from the next run on.  The dists that only depend on PPI
+# through them stay until the list is made anew.
+sub drop_excluded ($class) {
+	my $exclude = $class->exclusions;
+	my @kept    = grep !/$exclude/, io("xt/dependents")->chomp->slurp;
+	io("xt/dependents")->print( map "$_\n", @kept );
+	return;
 }
 
 sub write_dependents ( $class, $max_level ) {
