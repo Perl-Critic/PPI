@@ -48,6 +48,8 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |RPerl
         # tests hang until PERL_TEST_DM_TIMEOUT stops them, with any PPI
         |WebSocket
+        # t/31engine-move-overhead.t measures time and fails at random, with any PPI
+        |Chess-Plisco
         # broken on cpan
         |Acme-VarMess|Module-Checkstyle|MooseX-Documenter|Perl-Achievements
         |Perl-Metrics|Ravenel|Test-LocalFunctions|UML-Class-Simple
