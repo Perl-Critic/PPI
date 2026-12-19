@@ -2,6 +2,11 @@
 name: test dependent modules
 
 on:
+  # A run of master early each Monday, when the week of the prereq caches
+  # starts, makes the week's list of dependents and caches, so that the runs
+  # started by hand find them.  It compares master with the last release.
+  schedule:
+    - cron: "17 0 * * 1"
   workflow_dispatch:
     inputs:
       ppi_ref:
