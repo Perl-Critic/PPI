@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3096 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3102 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
@@ -762,6 +762,29 @@ MINUS_AFTER_TERM: {
 		Number    => 1,
 		Structure => ";",
 	  ];
+}
+
+MINUS_AFTER_NUMBER_THAT_IS_NO_MODULE_VERSION: {
+	significant_tokens_are 'my $x = 1.5 -bar;' => [
+		Word            => "my",
+		Symbol          => '$x',
+		Operator        => "=",
+		"Number::Float" => "1.5",
+		Operator        => "-",
+		Word            => "bar",
+		Structure       => ";",
+	];
+
+	# The - follows the number directly, so the number is no module version,
+	# and this passes 1.5 - "bar" to import.
+	significant_tokens_are 'use Foo 1.5-bar;' => [
+		Word            => "use",
+		Word            => "Foo",
+		"Number::Float" => "1.5",
+		Operator        => "-",
+		Word            => "bar",
+		Structure       => ";",
+	];
 }
 
 sub significant_tokens_are {
