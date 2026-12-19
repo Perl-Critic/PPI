@@ -17,6 +17,7 @@ our @EXPORT_OK = qw(
   significant_tokens_are
   test_document
   test_statement
+  test_sub_as
 );
 
 my $LAST_DOC;
@@ -173,6 +174,36 @@ sub significant_tokens_are {
 	my @got      = map +( ref($_) =~ /^PPI::Token::(.+)/, $_->content ),
 	  grep $_->significant, $document->tokens;
 	return pairs_are( $document, \@got, $expected, $code );
+}
+
+=head1 test_sub_as $class, $sub, $name, $followed_by
+
+	test_sub_as "PPI::Statement::Scheduled", "sub ", "BEGIN", " {}";
+
+Parses "$sub$name$followed_by" and checks that it is a single reserved
+statement of exactly the given class, with the given name, and with a block
+if $followed_by contains a }.
+
+=cut
+
+sub test_sub_as {
+	my ( $class, $sub, $name, $followed_by ) = @_;
+	local $Test::Builder::Level = $Test::Builder::Level + 1;
+	my $code     = "$sub$name$followed_by";
+	my $document = safe_new \$code;
+	my ( $statement, $dummy ) = $document->schildren;
+	is ref $statement, $class, "$code: document child is a $class";
+	is $dummy,         undef,  "$code: document has exactly one child";
+	ok $statement->reserved, "$code: is reserved";
+	is $statement->name, $name, "$code: name() correct";
+
+	if ( $followed_by =~ /}/ ) {
+		isa_ok $statement->block, "PPI::Structure::Block", "$code: has a block";
+	}
+	else {
+		ok !$statement->block, "$code: has no block";
+	}
+	return;
 }
 
 1;
