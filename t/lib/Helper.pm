@@ -6,6 +6,7 @@ use warnings;
 use parent 'Exporter';
 use Test::More;
 use B 'perlstring';
+use Data::Dumper ();
 
 use PPI::Document ();
 use PPI::Dumper   ();
@@ -119,29 +120,25 @@ sub pairs_are {
 	$LAST_DOC = $document;
 	$msg      = perlstring $code if not defined $msg;
 	return $document if    #
-	  is_deeply $got, $expected, main_level_line() . $msg;
+	  is_deeply $got, $expected, todo_call_line() . $msg;
 	diag ">>> $code -- $msg\n";
 	diag +PPI::Dumper->new($document)->string;
-	diag "GOT: " . one_line_explain($got);
-	diag "EXP: " . one_line_explain($expected);
+	diag "GOT: " . one_line_dump($got);
+	diag "EXP: " . one_line_dump($expected);
 	return $document;
 }
 
-sub main_level_line {
+# Put the test file's line into the names of TODO tests, so that the "not ok"
+# lines of a verbose run show where each one comes from. It is the line
+# $Level - 1 frames up from here, because each helper between here and the
+# test file raises $Level by one.
+sub todo_call_line {
 	return "" if not Test::More->builder->in_todo;
-	my @outer_final;
-	my $level = 0;
-	while ( my @outer = caller( $level++ ) ) {
-		@outer_final = @outer;
-	}
-	return "l $outer_final[2] - ";
+	return "l " . ( caller( $Test::Builder::Level - 1 ) )[2] . " - ";
 }
 
-sub one_line_explain {
-	my ($data) = @_;
-	my @explain = explain $data;
-	s/\n//g for @explain;
-	return join "", @explain;
+sub one_line_dump {
+	return Data::Dumper->new( [ $_[0] ] )->Indent(0)->Terse(1)->Useqq(1)->Dump;
 }
 
 =head1 LAST_DOC
