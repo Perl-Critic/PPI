@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 6070 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 6082 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
@@ -53,6 +53,40 @@ END_PERL
 	is( $statements->[6]->module_version, undef, 'Version include, no module' );
 	is( $statements->[7]->module_version, 'v10', 'Version string' );
 	is( $statements->[8]->module_version, 'v1.5', 'Version string with decimal' );
+}
+
+
+MODULE_VERSION_BEFORE_DASHED_ARGUMENT: {
+	local $TODO = "a - after a module version is read as a subtraction";
+	my $document = safe_new \<<'END_PERL';
+use Float::Version 0.979 -setup => { exports => ['x'] };
+use Integer::Version 1 -setup;
+use Dotted::Version 1.2.3 -setup;
+use VString::Version v1.2 -setup;
+no Float::Version 1.5 -setup;
+END_PERL
+	my $statements = $document->find('PPI::Statement::Include');
+
+	is $statements->[0]->module_version, "0.979", "float version";
+	is_deeply [ map $_->content, $statements->[0]->arguments ],
+	  [ "-setup", "=>", "{ exports => ['x'] }" ],
+	  "arguments after a float version";
+
+	is $statements->[1]->module_version, 1, "integer version";
+	is_deeply [ map $_->content, $statements->[1]->arguments ], ["-setup"],
+	  "argument after an integer version";
+
+	is $statements->[2]->module_version, "1.2.3", "dotted version";
+	is_deeply [ map $_->content, $statements->[2]->arguments ], ["-setup"],
+	  "argument after a dotted version";
+
+	is $statements->[3]->module_version, "v1.2", "version string";
+	is_deeply [ map $_->content, $statements->[3]->arguments ], ["-setup"],
+	  "argument after a version string";
+
+	is $statements->[4]->module_version, "1.5", "version in a no statement";
+	is_deeply [ map $_->content, $statements->[4]->arguments ], ["-setup"],
+	  "argument after the version in a no statement";
 }
 
 

@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3102 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3126 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
@@ -784,6 +784,77 @@ MINUS_AFTER_NUMBER_THAT_IS_NO_MODULE_VERSION: {
 		Operator        => "-",
 		Word            => "bar",
 		Structure       => ";",
+	];
+}
+
+MINUS_AFTER_MODULE_VERSION: {
+	# The import list of a use or no statement starts after the module's
+	# version, so a - after the version starts an argument.
+	local $TODO = "a - after a module version is read as a subtraction";
+	significant_tokens_are 'use Sub::Exporter 0.979 -setup => {};' => [
+		Word            => "use",
+		Word            => "Sub::Exporter",
+		"Number::Float" => "0.979",
+		Word            => "-setup",
+		Operator        => "=>",
+		Structure       => "{",
+		Structure       => "}",
+		Structure       => ";",
+	];
+	significant_tokens_are 'use Foo 1 -setup;' => [
+		Word      => "use",
+		Word      => "Foo",
+		Number    => 1,
+		Word      => "-setup",
+		Structure => ";",
+	];
+	significant_tokens_are 'use Foo 1.2.3 -setup;' => [
+		Word              => "use",
+		Word              => "Foo",
+		"Number::Version" => "1.2.3",
+		Word              => "-setup",
+		Structure         => ";",
+	];
+	significant_tokens_are 'use Foo v1.2 -setup;' => [
+		Word              => "use",
+		Word              => "Foo",
+		"Number::Version" => "v1.2",
+		Word              => "-setup",
+		Structure         => ";",
+	];
+	significant_tokens_are 'no Foo 1.5 -setup;' => [
+		Word            => "no",
+		Word            => "Foo",
+		"Number::Float" => "1.5",
+		Word            => "-setup",
+		Structure       => ";",
+	];
+	significant_tokens_are 'use Foo 1.5 -2;' => [
+		Word            => "use",
+		Word            => "Foo",
+		"Number::Float" => "1.5",
+		Number          => -2,
+		Structure       => ";",
+	];
+	significant_tokens_are "use Foo 1.5\n-setup;" => [
+		Word            => "use",
+		Word            => "Foo",
+		"Number::Float" => "1.5",
+		Word            => "-setup",
+		Structure       => ";",
+	];
+	significant_tokens_are 'L: { use strict; use Foo 1.5 -setup; }' => [
+		Label           => "L:",
+		Structure       => "{",
+		Word            => "use",
+		Word            => "strict",
+		Structure       => ";",
+		Word            => "use",
+		Word            => "Foo",
+		"Number::Float" => "1.5",
+		Word            => "-setup",
+		Structure       => ";",
+		Structure       => "}",
 	];
 }
 
