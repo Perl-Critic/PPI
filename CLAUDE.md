@@ -25,7 +25,7 @@ dzil listdeps --missing --author | cpanm
 
 CI tests every perl from 5.8 up (Windows from 5.14), as listed by perl-actions/perl-versions.
 
-`.github/workflows/test-dependents.yml` runs only when started by hand. It tests about 1370 CPAN dependents with a given ref (`ppi_ref`, a branch, tag or full SHA), retests each failure against a base PPI, and fails only on regressions; the summary lists the verdicts. `xt/compare-dependents.pl` compares the statuses of two runs.
+`.github/workflows/test-dependents.yml` runs when started by hand, and for master early each Monday (UTC), which makes the week's list of dependents and prereq caches for the other runs to reuse (by hand: the input `new_list`). It tests about 1370 CPAN dependents with a given ref (`ppi_ref`, a branch, tag or full SHA), retests each failure against a base PPI, and fails only on regressions; the summary lists the verdicts. `xt/compare-dependents.pl` compares the statuses of two runs.
 
 ## Architecture
 
