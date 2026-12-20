@@ -21,6 +21,10 @@ on:
         description: levels of reverse dependencies to test
         type: number
         default: 10
+      new_list:
+        description: make a new list of dependents like the scheduled run, even when an earlier run's list is less than a week old
+        type: boolean
+        default: false
 
 env:
   SHARDS: 20
@@ -54,6 +58,7 @@ jobs:
       - name: list dependents
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          NEW_LIST: ${{ inputs.new_list && '1' || '' }}
         run: perl -Ixt -MDepReqs -e 'DepReqs->provide_dependents(@ARGV)' ${{ inputs.max_level }}
       - uses: actions/upload-artifact@v7
         with:

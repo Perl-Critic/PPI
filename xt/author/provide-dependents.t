@@ -31,10 +31,8 @@ sub run {
 	  "a run that gives no levels of dependents tests the default ones";
 	is list_of_run( "schedule", 6 ), "new",
 	  "a scheduled run makes a new list, for the week's other runs to reuse";
-	my $todo = todo "a run started by hand can't ask for a new list";
 	is do { local $ENV{NEW_LIST} = 1; list_of_run( "workflow_dispatch", 6 ) },
 	  "new", "a run started by hand makes a new list when asked to";
-	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;
