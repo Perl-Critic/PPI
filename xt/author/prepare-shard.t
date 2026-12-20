@@ -29,12 +29,9 @@ sub run {
 	is prepare_shard_with_index_loaded_after(0),
 	  { error => "", reloads => 0, waits => [], cpanfile => $cpanfile },
 	  "an index that has loaded is used as it is";
-	my $todo = todo "prepare_shard doesn't check the CPAN index";
 	is prepare_shard_with_index_loaded_after(2),
 	  { error => "", reloads => 2, waits => [ 2, 4 ], cpanfile => $cpanfile },
 	  "an empty index is reloaded until it has PPI";
-	undef $todo;
-	$todo = todo "prepare_shard doesn't check the CPAN index";
 	is prepare_shard_with_index_loaded_after(100),
 	  {
 		error    => match qr/^the CPAN index still has no PPI after 8 tries$/m,
@@ -43,7 +40,6 @@ sub run {
 		cpanfile => undef,
 	  },
 	  "an index that stays empty stops the shard before it lists prereqs";
-	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;

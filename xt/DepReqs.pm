@@ -26,6 +26,7 @@ use constant DEFAULT_MAX_LEVEL => 10;
 use constant RETESTS           => 3;
 
 our $fetch_tries = 12;
+our $index_tries = 8;
 
 1;
 
@@ -217,8 +218,7 @@ sub prepare_shard ( $class, $index, $count ) {
 	my @mine = grep $class->shard_of( $_, $count ) == $index, @all;
 	say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
-	require Test::DependentModules;
-	Test::DependentModules::_load_cpan();
+	$class->load_cpan_index;
 	my $cpm_fails = $class->cpm_install_fails;
 	my ( @testable, @requires );
 	for my $dist (@mine) {
@@ -250,6 +250,26 @@ sub prepare_shard ( $class, $index, $count ) {
 # a dist joining or leaving the list keeps the others in their shards, and each
 # shard's cached prereqs still fit.
 sub shard_of ( $class, $dist, $count ) { unpack( "N", md5($dist) ) % $count }
+
+# Reloads the CPAN index until it has PPI, and stops the shard when it never
+# does, because CPAN.pm only warns when it can't fetch the index, and
+# Test::DependentModules hides that.  With an empty index no dependent gets
+# prereqs, so CPAN.pm installs them all while the dependents are tested, where
+# PERL_TEST_DM_TIMEOUT doesn't apply.
+sub load_cpan_index ($class) {
+	require Test::DependentModules;
+	Test::DependentModules::_load_cpan();
+	for my $try ( 1 .. $index_tries ) {
+		return if $class->cpan_distribution("PPI");
+		die "the CPAN index still has no PPI after $index_tries tries\n"
+		  if $try == $index_tries;
+		my $wait = min( 2**$try, 300 );
+		warn "the CPAN index has no PPI, reloading it in ${wait}s\n";
+		sleep $wait;
+		CPAN::Index->reload("force");
+	}
+	return;
+}
 
 # Lists the modules that the PPI under test and the base load, because the
 # dependents only pull in the prereqs of the released PPI, so a PPI that adds or
