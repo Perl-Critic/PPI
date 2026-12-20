@@ -254,8 +254,8 @@ sub shard_of ( $class, $dist, $count ) { unpack( "N", md5($dist) ) % $count }
 # Reloads the CPAN index until it has PPI, and stops the shard when it never
 # does, because CPAN.pm only warns when it can't fetch the index, and
 # Test::DependentModules hides that.  With an empty index no dependent gets
-# prereqs, so CPAN.pm installs them all while the dependents are tested, where
-# PERL_TEST_DM_TIMEOUT doesn't apply.
+# prereqs, so CPAN.pm installs them all while the dependents are tested, which
+# takes much longer and counts towards PERL_TEST_DM_DIST_TIMEOUT.
 sub load_cpan_index ($class) {
 	require Test::DependentModules;
 	Test::DependentModules::_load_cpan();

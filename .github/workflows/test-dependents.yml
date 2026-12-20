@@ -142,11 +142,16 @@ jobs:
       # and for a retest that takes longer than test_shard expects.
       # PERL_TEST_DM_TIMEOUT is the limit in seconds for a dependent's build
       # and for its tests, which take about 3 minutes at most unless they hang.
+      # PERL_TEST_DM_DIST_TIMEOUT is the limit for everything together, including
+      # downloads and installs of prereqs, which hang at times as well.  It leaves
+      # 5 minutes for those before a hanging test suite is stopped, so that such a
+      # dependent still fails with the output of its tests.
       - name: Test Dependents
         env:
           TEST_DEPENDENTS: 1
           PERL_TEST_DM_PROCESSES: 4
           PERL_TEST_DM_TIMEOUT: 600
+          PERL_TEST_DM_DIST_TIMEOUT: 900
           TEST_SHARD_MINUTES: 270
         run: |
           export PATH=$GITHUB_WORKSPACE/local/bin:$PATH

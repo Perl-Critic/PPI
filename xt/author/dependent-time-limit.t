@@ -39,38 +39,28 @@ sub run {
 		match qr{^UNKNOWN: Foo-BadPrereq-1\.0 .* failed: no such prereq},
 		"a dependent whose prereqs fail to install is reported as UNKNOWN"
 	);
-	my $todo = todo "a dependent that fails to download gets no status";
 	status_is(
 		"Foo-BadDownload",
 		"UNKNOWN: Foo-BadDownload (Giving up on Foo-BadDownload)",
 		"a dependent that fails to download is reported with the reason"
 	);
-	undef $todo;
-	$todo = todo "the download has no time limit";
 	status_is(
 		"Foo-HangDownload",
 		"TIMEOUT: Foo-HangDownload (took longer than 2 s)",
 		"a dependent whose download hangs runs out of time"
 	);
-	undef $todo;
-	$todo = todo "the prereqs' installs have no time limit";
 	status_is(
 		"Foo-HangPrereq",
 		"TIMEOUT: Foo-HangPrereq (took longer than 2 s)",
 		"a dependent whose prereqs hang while installing runs out of time"
 	);
-	undef $todo;
-	$todo = todo "only each build and test step has a time limit";
 	status_is(
 		"Foo-HangTests",
 		"TIMEOUT: Foo-HangTests (took longer than 2 s)",
 		"a dependent whose tests hang runs out of time"
 	);
-	undef $todo;
 
-	$todo = todo "nothing stops what hangs";
 	is [ survivors() ], [], "nothing that hung goes on after its time is up";
-	undef $todo;
 
 	done_testing;
 	return;
