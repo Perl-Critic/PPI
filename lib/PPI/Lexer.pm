@@ -853,11 +853,42 @@ sub _continues {
 
 	# Handle the common "after round braces" case
 	if ( $LastChild->isa('PPI::Structure') and $LastChild->braces eq '()' ) {
+		if ( $type eq 'foreach' and $Token->isa('PPI::Token::Structure') and $Token->content eq '(' ) {
+			# LABEL for (VAR, ... ) ( ...
+			# LABEL foreach (VAR, ... ) ( ...
+			# NOTE that I kind of feel that we ought to roll back
+			# $LastChild if we return false from this conditional
+
+			# Can not have more than one list
+			return '' if 1 < grep { $_->isa('PPI::Structure::List') } @part;
+			# Get the tokens.
+			my @tokens = grep { $_->significant } $LastChild->tokens;
+			# Ignore enclosing parens. The conditional is probably
+			# pure paranoia.
+			shift @tokens if $tokens[0] eq '(';
+			pop @tokens if $tokens[-1] eq ')';
+			for my $token ( @tokens ) {
+				my $content = $token->content;
+				if ( $token->isa('PPI::Token::Symbol') ) {
+					# only scalar symbols
+					return '' if $token->content !~ m/^\$/;
+				} elsif ( $token->isa('PPI::Token::Operator') ) {
+					# Only comma operators
+					return '' if $token->content !~ m/^(?:,|=>)$/;
+				} else {
+					# No other classes allowed
+					return '';
+				}
+			}
+			return 1;
+		}
 		# LABEL while (EXPR) ...
 		# LABEL while (EXPR) ...
 		# LABEL for (EXPR; EXPR; EXPR) ...
 		# LABEL for VAR (LIST) ...
+		# LABEL for (VAR, ... ) (LIST) ...
 		# LABEL foreach VAR (LIST) ...
+		# LABEL foreach (VAR, ... ) (LIST) ...
 		# Only a block will do
 		return $Token->isa('PPI::Token::Structure') && $Token->content eq '{';
 	}
@@ -1021,8 +1052,9 @@ sub _continues {
 			'PPI::Statement::Variable'
 		) {
 			# LABEL foreach my ...
-			# Only a scalar will do
-			return $Token->content =~ /^\$/;
+			# Only a scalar or a left paren will do
+			return $Token->content =~ /^\$/ ||
+			$Token->isa('PPI::Token::Structure') && $Token->content eq '(';
 		}
 
 		# Handle the rare for my $foo qw{bar} ... case
