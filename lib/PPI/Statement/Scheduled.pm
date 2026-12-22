@@ -46,8 +46,15 @@ There are five types of scheduled block:
   	...
   }
 
+Under the C<class> feature (see L<perlclass>), there is a sixth:
+
+  ADJUST {
+  	# Executes when an object of the enclosing class is constructed
+  	...
+  }
+
 Technically these scheduled blocks are actually subroutines, and in fact
-may have 'sub' in front of them.
+may have 'sub' (or under the C<class> feature, 'method') in front of them.
 
 =head1 METHODS
 
@@ -78,14 +85,15 @@ sub _complete {
 =head2 type
 
 The C<type> method returns the type of scheduled block, which should always be
-one of C<'BEGIN'>, C<'CHECK'>, C<'UNITCHECK'>, C<'INIT'> or C<'END'>.
+one of C<'BEGIN'>, C<'CHECK'>, C<'UNITCHECK'>, C<'INIT'>, C<'END'> or
+C<'ADJUST'>.
 
 =cut
 
 sub type {
 	my $self     = shift;
 	my @children = $self->schildren or return undef;
-	$children[0]->content eq 'sub'
+	$children[0]->content =~ /\A(?:sub|method)\z/
 		? $children[1]->content
 		: $children[0]->content;
 }

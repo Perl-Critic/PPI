@@ -250,6 +250,12 @@ sub arguments {
 	my %mods = $include->feature_mods;
 	# { signatures => "perl" }
 
+	# `use experimental 'class';`
+	my %mods = $include->feature_mods;
+	# { class => "perl" }
+
+The features PPI tracks are C<signatures>, C<try> and C<class>.
+
 Returns a hashref of features identified as enabled by the include, or undef if
 the include does not enable features. The value for each feature indicates the
 provider of the feature.
@@ -276,14 +282,14 @@ sub feature_mods {
 
 	my $module = $self->module or return;
 
-	my %known     = ( signatures => 1, try => 1 );
+	my %known     = ( signatures => 1, try => 1, class => _may_parse_class() );
 	my $on_or_off = $type eq "use";
 
 	if ( $on_or_off
 		and my $custom = $self->_custom_feature_includes->{ $module } )  #
 	{ return $custom; }
 
-	if ( $module eq "feature" ) {
+	if ( $module eq "feature" or $module eq "experimental" ) {
 		my @features = grep $known{$_}, $self->_decompose_arguments;
 		return { map +( $_ => $on_or_off ? "perl" : 0 ), @features };
 	}
@@ -295,15 +301,26 @@ sub feature_mods {
 		my $v = $self->module_version->$_call_if_object("literal") || 0;
 		return { signatures => $v >= 2023 ? "perl" : 0 };
 	}
-	elsif ( $module eq "experimental" ) {
-		my $wants_signatures = grep /signatures/, $self->_decompose_arguments;
-		return { signatures => $wants_signatures ? "perl" : 0 };
-	}
 	elsif ( $module eq "Syntax::Keyword::Try" ) {
 		return { try => $on_or_off ? "Syntax::Keyword::Try" : 0 };
 	}
+	elsif ( $module eq "Feature::Compat::Class" and $on_or_off ) {
+		# it has no unimport, so "no Feature::Compat::Class" changes nothing
+		return { class => "Feature::Compat::Class" } if $known{class};
+	}
 
 	return;
+}
+
+# Leave class syntax unparsed while Dist::Zilla 6.040 or older is loaded,
+# because its PkgVersion plugin turns "class NAME;" into
+# "package NAME VERSION;" with use_package once PPI parses class, and its tests
+# expect PPI not to parse class.  Remove once a Dist::Zilla release handles
+# class (rjbs/Dist-Zilla#742).
+sub _may_parse_class {
+	return 1 if not $INC{"Dist/Zilla.pm"};
+	local $@;
+	return eval { Dist::Zilla->VERSION("6.041"); 1 } ? 1 : 0;
 }
 
 sub _decompose_arguments {

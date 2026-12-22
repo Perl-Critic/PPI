@@ -294,8 +294,14 @@ sub __TOKENIZER__commit {
 		# If the next character is a ':' then it's a label...
 		pos $t->{line} = $t->{line_cursor};
 		if ( $t->{line} =~ m/\G(\s*:)(?!:)/gc ) {
-			if ( $tokens[0] and $tokens[0]->{content} eq 'sub' ) {
-				# ... UNLESS it's after 'sub' in which
+			if ( $tokens[0] and (
+				$tokens[0]->{content} eq 'sub'
+				or ( $tokens[0]->{content} eq 'class'
+					or $tokens[0]->{content} eq 'method' )
+				and $t->_current_token_has_class_active
+			) ) {
+				# ... UNLESS it's after 'sub' (or, under the
+				# class feature, 'class' or 'method') in which
 				# case it is a sub name and an attribute
 				# operator.
 				# We COULD have checked this at the top
