@@ -734,9 +734,14 @@ sub _clean_eof {
 
 
 #####################################################################
-# Utility Methods
+# Context Methods
+#
+# These methods describe what surrounds the tokenizer's current position: the
+# tokens before it, whether perl expects an operator or a term there, and
+# which features are on. PPI::Token::Whitespace, PPI::Token::Word and other
+# PPI::Token classes call them to decide which token comes next. For example,
+# a / is a division after a term, but starts a match where perl expects a term.
 
-# Context
 sub _last_token {
 	$_[0]->{tokens}->[-1];
 }
