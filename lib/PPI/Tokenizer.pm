@@ -89,7 +89,7 @@ use PPI::Exception::ParserRejection ();
 use PPI::Document ();
 use PPI::Singletons qw' %KEYWORDS %NO_OPERAND ';
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 # The x operator cannot follow most Perl operators, implying that
 # anything beginning with x following an operator is a word.

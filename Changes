@@ -1,5 +1,7 @@
 Revision history for Perl extension PPI
 
+{{$NEXT}}
+
 1.297   2026-12-24 11:29:44Z
 	- fix misparse of v1 as a version string before => and as a hash
 	  subscript, as in ( v1 => 1 ) and $h{v1} (GH#482)

@@ -86,7 +86,7 @@ have a relatively large number of unique methods all of their own.
 
 use strict;
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 our @ISA = "PPI::Token";
 

@@ -54,7 +54,7 @@ use Digest::MD5 2.35 ();
 use Params::SomeUtil qw{_INSTANCE _SCALAR};
 use PPI::Document    ();
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 use constant VMS => !! ( $^O eq 'VMS' );
 

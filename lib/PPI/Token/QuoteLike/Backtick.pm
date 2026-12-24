@@ -30,7 +30,7 @@ use strict;
 use PPI::Token::QuoteLike            ();
 use PPI::Token::_QuoteEngine::Simple ();
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 our @ISA = qw{
 	PPI::Token::_QuoteEngine::Simple

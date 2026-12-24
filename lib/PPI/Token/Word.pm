@@ -39,7 +39,7 @@ use strict;
 use PPI::Token ();
 use PPI::Singletons qw' %OPERATOR %QUOTELIKE %KEYWORDS ';
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 our @ISA = "PPI::Token";
 

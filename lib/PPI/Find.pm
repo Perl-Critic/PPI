@@ -74,7 +74,7 @@ caught by the Find object and returned as an error.
 use strict;
 use Params::SomeUtil qw{_INSTANCE};
 
-our $VERSION = '1.297';
+our $VERSION = '1.298';
 
 
 
