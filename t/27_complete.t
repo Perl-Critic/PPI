@@ -75,11 +75,10 @@ foreach my $case ( @compound ) {
 	my ( $code, $expected, $name ) = @$case;
 	my $document = safe_new \$code;
 
-	# complete used to die for any compound statement but an if
+	# complete used to die for any compound statement but an if, so
+	# a die fails only this test rather than the whole file
 	my $got = eval { !! $document->complete };
 	$got = "died: $@" if $@;
 
-	local $TODO = "complete dies for compound statements other than if (GH#477)"
-		if $got =~ /^died: /;
 	is( $got, !! $expected, "$name is " . ( $expected ? 'complete' : 'incomplete' ) );
 }
