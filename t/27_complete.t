@@ -55,7 +55,6 @@ code_is open => 'for my $x (1) {',            "for loop with unclosed brace";
 code_is open => "while (1) { 1 } continue {", "while loop with continue and unclosed brace";
 code_is open => 'try { 1 } catch ($e) {',     "try statement with catch and unclosed brace";
 
-$TODO = "complete dies for compound statements other than if (GH#477)";
 code_is done => "{ 1 }",                               "bare block";
 code_is done => "LABEL: { 1 } continue { 2 }",         "bare block with a label and continue block";
 code_is done => 'for my $x (1) { 1 }',                 "for loop with a variable";
@@ -73,7 +72,6 @@ code_is open => "while (1) { 1 } continue",            "while loop with continue
 code_is done => 'try { 1 } catch ($e) { 2 }',          "try statement with catch";
 code_is open => "try { 1 }",                           "try statement without catch";
 code_is open => 'try { 1 } catch ($e)',                "try statement with catch and no block";
-undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;

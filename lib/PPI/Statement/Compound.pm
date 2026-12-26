@@ -159,21 +159,19 @@ sub _complete {
 	my $self = shift;
 	my $type = $self->type or die "Illegal compound statement type";
 
-	# Check the different types of compound statements
-	if ( $type eq 'if' ) {
-		# Unless the last significant child is a complete
-		# block, it must be incomplete.
-		my $child = $self->schild(-1) or return '';
-		$child->isa('PPI::Structure') or return '';
-		$child->braces eq '{}'        or return '';
-		$child->_complete             or return '';
+	# Every compound statement ends with a block, whatever its type.
+	# Unless the last significant child is a complete block, it must
+	# be incomplete.
+	my $child = $self->schild(-1) or return '';
+	$child->isa('PPI::Structure') or return '';
+	$child->braces eq '{}'        or return '';
+	$child->_complete             or return '';
 
-		# It can STILL be
-	} elsif ( $type eq 'while' ) {
-		die "CODE INCOMPLETE";
-	} else {
-		die "CODE INCOMPLETE";
-	}
+	# A try block also needs a catch, as perl rejects it without one
+	return ''
+	  if $type eq 'try' and not grep $_->content eq 'catch', $self->schildren;
+
+	return 1;
 }
 
 1;
