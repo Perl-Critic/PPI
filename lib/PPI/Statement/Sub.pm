@@ -23,6 +23,11 @@ Primarily, this means all of the various C<sub foo {}> statements, but also
 forward declarations such as C<sub foo;> or C<sub foo($);>. It B<does not>
 include anonymous subroutines, as these are merely part of a normal statement.
 
+Under the C<class> feature (see L<perlclass>), method declarations such as
+C<method foo {}> and C<my method foo {}> are C<PPI::Statement::Sub> objects
+as well, while anonymous C<method {}> is part of a normal statement, just like
+an anonymous sub.
+
 =head1 METHODS
 
 C<PPI::Statement::Sub> has a number of methods in addition to the standard
