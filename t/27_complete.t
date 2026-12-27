@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => (57 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => (61 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
@@ -57,7 +57,14 @@ code_is open => 'try { 1 } catch ($e)',                "try statement with catch
 code_is open => "{ 1 } continue",                      "bare block with continue and no block";
 code_is open => "{ 1 } continue {",                    "bare block with continue and unclosed brace";
 
-code_is done => "{ 1 } continue { 2 }", "bare block with continue block";
+code_is done => "{ 1 } continue { 2 }",               "bare block with continue block";
+code_is open => 'try { 1 } catch ($e) { 2 } finally', "try statement with finally and no block";
+code_is open => 'try { 1 } finally {',                "try statement with finally and unclosed brace";
+
+$TODO = "misparse of the finally block of a try statement as a new statement";
+code_is done => 'try { 1 } catch ($e) { 2 } finally { 3 }', "try statement with catch and finally";
+code_is done => "try { 1 } finally { 2 }",                  "try statement with finally and no catch";
+undef $TODO;
 
 
 

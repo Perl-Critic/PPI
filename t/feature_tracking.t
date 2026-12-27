@@ -2,7 +2,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 18 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 21 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 
 use PPI ();
@@ -198,6 +198,64 @@ END_PERL
 		'PPI::Token::Structure',      '}',
 	  ],
 	  "core try";
+}
+
+FINALLY: {
+	my @block = (
+		'PPI::Structure::Block' => '{}',
+		'PPI::Token::Structure' => '{',
+		'PPI::Token::Structure' => '}',
+	);
+	my @next_statement = (
+		'PPI::Statement'        => '1;',
+		'PPI::Token::Number'    => '1',
+		'PPI::Token::Structure' => ';',
+	);
+
+	$TODO = "misparse of the finally block of a try statement as a new statement";
+	test_document [ feature_mods => { try => "perl" } ],
+	  'try {} catch ($e) {} finally {} 1;',
+	  [
+		'PPI::Statement::Compound' => 'try {} catch ($e) {} finally {}',
+		'PPI::Token::Word'         => 'try',
+		@block,
+		'PPI::Token::Word'           => 'catch',
+		'PPI::Structure::List'       => '($e)',
+		'PPI::Token::Structure'      => '(',
+		'PPI::Statement::Expression' => '$e',
+		'PPI::Token::Symbol'         => '$e',
+		'PPI::Token::Structure'      => ')',
+		@block,
+		'PPI::Token::Word' => 'finally',
+		@block,
+		@next_statement,
+	  ],
+	  "core try with catch and finally";
+	test_document [ feature_mods => { try => "Syntax::Keyword::Try" } ],
+	  'try {} catch {} finally {} 1;',
+	  [
+		'PPI::Statement::Compound' => 'try {} catch {} finally {}',
+		'PPI::Token::Word'         => 'try',
+		@block,
+		'PPI::Token::Word' => 'catch',
+		@block,
+		'PPI::Token::Word' => 'finally',
+		@block,
+		@next_statement,
+	  ],
+	  "Syntax::Keyword::Try with catch and finally";
+	test_document [ feature_mods => { try => "Syntax::Keyword::Try" } ],
+	  'try {} finally {} 1;',
+	  [
+		'PPI::Statement::Compound' => 'try {} finally {}',
+		'PPI::Token::Word'         => 'try',
+		@block,
+		'PPI::Token::Word' => 'finally',
+		@block,
+		@next_statement,
+	  ],
+	  "Syntax::Keyword::Try with finally and no catch";
+	undef $TODO;
 }
 
 HOMEBREW_ARGS: {
