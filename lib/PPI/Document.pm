@@ -881,8 +881,9 @@ fully terminated and all heredocs are fully entered.
 For whole files, it is stricter than perl, which doesn't need a semicolon
 after the last statement.
 
-C<__END__> counts as the end of the code. An interactive shell has to
-recognize it itself, or it will run the lines after it as code.
+C<__END__> and C<__DATA__> count as the end of the code. An interactive
+shell has to recognize them itself, or it will run the lines after them
+as code.
 
 Returns true if the document is complete or false if not.
 

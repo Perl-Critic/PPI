@@ -65,10 +65,8 @@ code_is open => 'try { 1 } catch ($e)',                "try statement with catch
 code_is done => "1;\n__END__\n",        "__END__ section";
 code_is open => "if (1) {\n__DATA__\n", "unclosed brace before a __DATA__ section";
 
-$TODO = "complete is false for documents with a __DATA__ section (GH#185)";
 code_is done => "1;\n__DATA__\n",        "empty __DATA__ section";
 code_is done => "1;\n__DATA__\nfoo {\n", "__DATA__ section with content";
-undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;
