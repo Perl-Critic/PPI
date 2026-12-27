@@ -873,9 +873,16 @@ sub normalized {
 
 =head1 complete
 
-The C<complete> method is used to determine if a document is cleanly
-structured, all braces are closed, the final statement is
+The C<complete> method is used to determine if someone typing code, for
+example into an interactive shell, has finished their last statement, so
+that the code can be run: all braces are closed, the final statement is
 fully terminated and all heredocs are fully entered.
+
+For whole files, it is stricter than perl, which doesn't need a semicolon
+after the last statement.
+
+C<__END__> counts as the end of the code. An interactive shell has to
+recognize it itself, or it will run the lines after it as code.
 
 Returns true if the document is complete or false if not.
 
