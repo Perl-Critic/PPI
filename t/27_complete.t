@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => (43 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => (54 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
@@ -88,6 +88,28 @@ code_is done => "sub foo;",              "forward declaration of a sub";
 code_is done => 'sub foo($$);',          "forward declaration of a sub with a prototype";
 code_is done => "my sub foo;",           "forward declaration of a lexical sub";
 code_is done => "sub BEGIN;",            "forward declaration of a sub named BEGIN";
+
+
+
+
+
+#####################################################################
+# Here-docs
+
+code_is done => "print <<A;\nfoo\nA\n",         "here-doc";
+code_is done => "print <<A;\nfoo\nA",           "here-doc with no newline after its terminator";
+code_is done => "print <<A;\nA\n",              "empty here-doc";
+code_is done => "print <<'';\nfoo\n\n",         "here-doc that ends at an empty line";
+code_is done => "print <<~A;\n  foo\n  A\n",    "indented here-doc";
+code_is done => "print <<A, <<B;\nfoo\nA\nB\n", "two here-docs in a line";
+
+$TODO = "complete is true for here-docs without a terminator";
+code_is open => "print <<A;\nfoo\n",           "here-doc without a terminator";
+code_is open => "print <<A;",                  "here-doc without any lines";
+code_is open => "print <<~A;\n  foo\n",        "indented here-doc without a terminator";
+code_is open => "print <<A, <<B;\nfoo\nA\n",   "two here-docs in a line, the second without a terminator";
+code_is open => "if (1) { print <<A }\nfoo\n", "here-doc without a terminator in a block";
+undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;
