@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => (31 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => (43 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
@@ -67,6 +67,29 @@ code_is open => "if (1) {\n__DATA__\n", "unclosed brace before a __DATA__ sectio
 
 code_is done => "1;\n__DATA__\n",        "empty __DATA__ section";
 code_is done => "1;\n__DATA__\nfoo {\n", "__DATA__ section with content";
+
+
+
+
+
+#####################################################################
+# Declarations
+
+code_is done => "package Foo;",  "package statement";
+code_is open => "package Foo",   "package statement without semicolon";
+code_is open => "package Foo {", "package block with unclosed brace";
+code_is done => "sub foo { 1 }", "sub";
+code_is open => "sub foo",       "sub without block or semicolon";
+code_is done => "BEGIN { 1 }",   "BEGIN block";
+
+$TODO = "complete is false for package blocks (GH#464) and forward declarations";
+code_is done => "package Foo { 1 }",     "package block";
+code_is done => "package Foo 1.0 { 1 }", "package block with a version";
+code_is done => "sub foo;",              "forward declaration of a sub";
+code_is done => 'sub foo($$);',          "forward declaration of a sub with a prototype";
+code_is done => "my sub foo;",           "forward declaration of a lexical sub";
+code_is done => "sub BEGIN;",            "forward declaration of a sub named BEGIN";
+undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;
