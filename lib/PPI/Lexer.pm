@@ -947,8 +947,8 @@ sub _continues {
 			return '';
 		}
 
-		# Only a continue will do
-		return $Token->isa('PPI::Token::Word') && $Token->content eq 'continue';
+		# Only a continue block will do
+		return $self->_starts_continue_block($Token);
 	}
 
 	if ( $type eq 'block' ) {
@@ -1036,6 +1036,23 @@ sub _continues {
 
 	# Something we don't know about... what could it be
 	PPI::Exception->throw("Illegal state in '$type' compound statement");
+}
+
+# A continue without a block is a statement of its own, which leaves a when
+# block, as in when (1) { for (@x) { ... } continue; }
+sub _starts_continue_block {
+	my ( $self, $Token ) = @_;
+	return '' if not $Token->isa('PPI::Token::Word') or $Token->content ne 'continue';
+
+	# Read ahead to the next significant token
+	my @ahead;
+	while ( my $Next = $self->_get_token ) {
+		push @ahead, $Next;
+		last if $Next->significant;
+	}
+	$self->_buffer(@ahead);
+
+	return !!( @ahead and $ahead[-1]->isa('PPI::Token::Structure') and $ahead[-1]->content eq '{' );
 }
 
 

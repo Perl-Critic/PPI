@@ -117,7 +117,6 @@ CONTINUE_AFTER_LOOP: {
 		@block,
 	];
 
-	$TODO = "misparse of a continue statement after a loop as the start of its continue block";
 	test_document "while (1) {} continue;" => [
 		"PPI::Statement::Compound" => "while (1) {}",
 		@while,
@@ -133,5 +132,4 @@ CONTINUE_AFTER_LOOP: {
 		"PPI::Token::Structure"    => "}",
 		@continue_statement,
 	];
-	undef $TODO;
 }
