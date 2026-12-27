@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 56 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 58 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper qw( safe_new test_document );
@@ -132,4 +132,29 @@ CONTINUE_AFTER_LOOP: {
 		"PPI::Token::Structure"    => "}",
 		@continue_statement,
 	];
+	test_document "{ 1 } continue;" => [
+		"PPI::Statement::Compound" => "{ 1 }",
+		"PPI::Structure::Block"    => "{ 1 }",
+		"PPI::Token::Structure"    => "{",
+		"PPI::Statement"           => "1",
+		"PPI::Token::Number"       => "1",
+		"PPI::Token::Structure"    => "}",
+		@continue_statement,
+	];
+
+	$TODO = "misparse of the continue block of a bare block as a new statement";
+	test_document "{ 1 } continue {} 1;" => [
+		"PPI::Statement::Compound" => "{ 1 } continue {}",
+		"PPI::Structure::Block"    => "{ 1 }",
+		"PPI::Token::Structure"    => "{",
+		"PPI::Statement"           => "1",
+		"PPI::Token::Number"       => "1",
+		"PPI::Token::Structure"    => "}",
+		"PPI::Token::Word"         => "continue",
+		@block,
+		"PPI::Statement"        => "1;",
+		"PPI::Token::Number"    => "1",
+		"PPI::Token::Structure" => ";",
+	];
+	undef $TODO;
 }

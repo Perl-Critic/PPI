@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => (54 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => (57 * 3) + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper 'safe_new';
@@ -54,6 +54,12 @@ code_is open => "while (1) { 1 } continue",            "while loop with continue
 code_is done => 'try { 1 } catch ($e) { 2 }',          "try statement with catch";
 code_is open => "try { 1 }",                           "try statement without catch";
 code_is open => 'try { 1 } catch ($e)',                "try statement with catch and no block";
+code_is open => "{ 1 } continue",                      "bare block with continue and no block";
+code_is open => "{ 1 } continue {",                    "bare block with continue and unclosed brace";
+
+$TODO = "misparse of the continue block of a bare block as a new statement";
+code_is done => "{ 1 } continue { 2 }", "bare block with continue block";
+undef $TODO;
 
 
 
