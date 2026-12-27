@@ -4,10 +4,10 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 53 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 56 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
-use Helper 'safe_new';
+use Helper qw( safe_new test_document );
 
 
 TYPE: {
@@ -87,4 +87,51 @@ END_PERL
 		my $statement = $statements->[$index];
 		is( $statement->type, 'for', qq<Type is "for": $statement> );
 	}
+}
+
+CONTINUE_AFTER_LOOP: {
+	my @block = (
+		"PPI::Structure::Block" => "{}",
+		"PPI::Token::Structure" => "{",
+		"PPI::Token::Structure" => "}",
+	);
+	my @while = (
+		"PPI::Token::Word"           => "while",
+		"PPI::Structure::Condition"  => "(1)",
+		"PPI::Token::Structure"      => "(",
+		"PPI::Statement::Expression" => "1",
+		"PPI::Token::Number"         => "1",
+		"PPI::Token::Structure"      => ")",
+		@block,
+	);
+	my @continue_statement = (
+		"PPI::Statement"        => "continue;",
+		"PPI::Token::Word"      => "continue",
+		"PPI::Token::Structure" => ";",
+	);
+
+	test_document "while (1) {} continue # c\n{}" => [
+		"PPI::Statement::Compound" => "while (1) {} continue # c\n{}",
+		@while,
+		"PPI::Token::Word" => "continue",
+		@block,
+	];
+
+	$TODO = "misparse of a continue statement after a loop as the start of its continue block";
+	test_document "while (1) {} continue;" => [
+		"PPI::Statement::Compound" => "while (1) {}",
+		@while,
+		@continue_statement,
+	];
+	test_document "L: { 1 } continue;" => [
+		"PPI::Statement::Compound" => "L: { 1 }",
+		"PPI::Token::Label"        => "L:",
+		"PPI::Structure::Block"    => "{ 1 }",
+		"PPI::Token::Structure"    => "{",
+		"PPI::Statement"           => "1",
+		"PPI::Token::Number"       => "1",
+		"PPI::Token::Structure"    => "}",
+		@continue_statement,
+	];
+	undef $TODO;
 }
