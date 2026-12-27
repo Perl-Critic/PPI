@@ -1,4 +1,5 @@
 --indent-columns=4
+--maximum-line-length=120
 --entab-leading-whitespace=4
 --tabs
 --noblanks-before-comments
