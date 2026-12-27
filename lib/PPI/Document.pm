@@ -892,11 +892,11 @@ Returns true if the document is complete or false if not.
 sub complete {
 	my $self = shift;
 
-	# Every structure has to be complete
+	# Every structure and here-doc has to be complete
 	$self->find_any( sub {
-		$_[1]->isa('PPI::Structure')
+		( $_[1]->isa('PPI::Structure') or $_[1]->isa('PPI::Token::HereDoc') )
 		and
-		! $_[1]->complete
+		! $_[1]->_complete
 	} )
 	and return '';
 

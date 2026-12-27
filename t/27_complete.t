@@ -103,13 +103,11 @@ code_is done => "print <<'';\nfoo\n\n",         "here-doc that ends at an empty 
 code_is done => "print <<~A;\n  foo\n  A\n",    "indented here-doc";
 code_is done => "print <<A, <<B;\nfoo\nA\nB\n", "two here-docs in a line";
 
-$TODO = "complete is true for here-docs without a terminator";
 code_is open => "print <<A;\nfoo\n",           "here-doc without a terminator";
 code_is open => "print <<A;",                  "here-doc without any lines";
 code_is open => "print <<~A;\n  foo\n",        "indented here-doc without a terminator";
 code_is open => "print <<A, <<B;\nfoo\nA\n",   "two here-docs in a line, the second without a terminator";
 code_is open => "if (1) { print <<A }\nfoo\n", "here-doc without a terminator in a block";
-undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;

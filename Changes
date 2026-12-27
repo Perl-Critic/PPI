@@ -5,6 +5,8 @@ Revision history for Perl extension PPI
 	  (GH#185)
 	- fix complete being false when the last statement is a package block
 	  (GH#464) or a forward declaration like sub foo;
+	- fix complete being true for documents with a here-doc that has no
+	  terminator
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is

@@ -141,6 +141,8 @@ sub terminator {
 	shift->{_terminator};
 }
 
+sub _complete { defined $_[0]->{_terminator_line} }
+
 sub _is_terminator {
 	my ( $self, $terminator, $line, $indented ) = @_;
 	if ( $indented ) {
