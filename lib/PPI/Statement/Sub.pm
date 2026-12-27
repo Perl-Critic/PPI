@@ -42,15 +42,12 @@ our @ISA = "PPI::Statement";
 # Lexer clue
 sub __LEXER__normal() { '' }
 
+# Ends with a block or, as a forward declaration, with a semi-colon.
 sub _complete {
-	my $child = $_[0]->schild(-1);
-	return !! (
-		defined $child
-		and
-		$child->isa('PPI::Structure::Block')
-		and
-		$child->complete
-	);
+	my ($self) = @_;
+	my $child = $self->schild(-1);
+	return $child->complete if $child and $child->isa('PPI::Structure::Block');
+	return $self->SUPER::_complete;
 }
 
 

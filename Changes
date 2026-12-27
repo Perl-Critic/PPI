@@ -3,6 +3,8 @@ Revision history for Perl extension PPI
 {{$NEXT}}
 	- fix complete being false for documents with a __DATA__ section
 	  (GH#185)
+	- fix complete being false when the last statement is a package block
+	  (GH#464) or a forward declaration like sub foo;
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is

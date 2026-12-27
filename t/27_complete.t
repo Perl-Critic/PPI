@@ -82,14 +82,12 @@ code_is done => "sub foo { 1 }", "sub";
 code_is open => "sub foo",       "sub without block or semicolon";
 code_is done => "BEGIN { 1 }",   "BEGIN block";
 
-$TODO = "complete is false for package blocks (GH#464) and forward declarations";
 code_is done => "package Foo { 1 }",     "package block";
 code_is done => "package Foo 1.0 { 1 }", "package block with a version";
 code_is done => "sub foo;",              "forward declaration of a sub";
 code_is done => 'sub foo($$);',          "forward declaration of a sub with a prototype";
 code_is done => "my sub foo;",           "forward declaration of a lexical sub";
 code_is done => "sub BEGIN;",            "forward declaration of a sub named BEGIN";
-undef $TODO;
 
 sub code_is {
 	my ( $expected, $code, $name ) = @_;

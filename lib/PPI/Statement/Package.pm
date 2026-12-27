@@ -48,6 +48,14 @@ our @ISA = "PPI::Statement";
 # Lexer clues
 sub __LEXER__normal() { '' }
 
+# Ends with a block or with a semi-colon.
+sub _complete {
+	my ($self) = @_;
+	my $child = $self->schild(-1);
+	return $child->complete if $child and $child->isa('PPI::Structure::Block');
+	return $self->SUPER::_complete;
+}
+
 =pod
 
 =head2 namespace

@@ -62,17 +62,6 @@ our @ISA = "PPI::Statement::Sub";
 
 sub __LEXER__normal() { '' }
 
-sub _complete {
-	my $child = $_[0]->schild(-1);
-	return !! (
-		defined $child
-		and
-		$child->isa('PPI::Structure::Block')
-		and
-		$child->complete
-	);
-}
-
 =pod
 
 =head2 type
