@@ -37,7 +37,7 @@ use strict;
 use Carp           ();
 use PPI::Structure ();
 
-our $VERSION = '1.298';
+our $VERSION = '1.299';
 
 our @ISA = "PPI::Structure";
 

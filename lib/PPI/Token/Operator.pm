@@ -45,7 +45,7 @@ use strict;
 use PPI::Token ();
 use PPI::Singletons '%OPERATOR';
 
-our $VERSION = '1.298';
+our $VERSION = '1.299';
 
 our @ISA = "PPI::Token";
 
