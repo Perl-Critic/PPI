@@ -40,10 +40,8 @@ MATCH_AFTER_STATEMENT_BLOCK: {
 	slash_token_is 'sub f { 1 } /x/ and print;',         "Regexp::Match", "/x/";
 	slash_token_is 'sub g ($) { 1 } /x/ and print;',     "Regexp::Match", "/x/";
 	slash_token_is 'sub h :lvalue { 1 } /x/ and print;', "Regexp::Match", "/x/";
-	$TODO = "misparse of a / after a statement block as a division";
 	slash_token_is '{ { 1 } /x/ and print; }',           "Regexp::Match", "/x/";
 	slash_token_is 'package B 1.2 { } /x/ and print;',   "Regexp::Match", "/x/";
-	undef $TODO;
 
 	# Subscripts, dereferences, anonymous subs and do blocks are terms, so a
 	# / after them divides.

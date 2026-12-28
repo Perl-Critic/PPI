@@ -13,6 +13,9 @@ Revision history for Perl extension PPI
 	  as in { ... } continue { ... }
 	- fix misparse of the finally block of a try statement as a new
 	  statement
+	- fix misparse of * and / as operators after a block right inside
+	  another block, as in { { 1 } *foo = 1 }, and after a package block
+	  with a version, as in package Foo 1.2 { ... } /x/
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is

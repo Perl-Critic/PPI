@@ -712,7 +712,6 @@ AFTER_A_TERM: {
 		'PPI::Token::Structure' => '}',
 		'PPI::Token::Symbol'    => '*foo',
 	];
-	$TODO = "misparse of a * after a statement block as a multiplication";
 	test_statement '{{ 1 } *foo }' => [
 		'PPI::Statement::Compound' => '{{ 1 } *foo }',
 		'PPI::Structure::Block'    => '{{ 1 } *foo }',
@@ -738,7 +737,6 @@ AFTER_A_TERM: {
 		'PPI::Statement'            => '*foo',
 		'PPI::Token::Symbol'        => '*foo',
 	];
-	undef $TODO;
 	# A scalar filehandle is not a term: what follows it is the first
 	# element of the list (perl -e 'print $fh *STDOUT' prints the glob).
 	test_statement 'print $fh *STDOUT' => [

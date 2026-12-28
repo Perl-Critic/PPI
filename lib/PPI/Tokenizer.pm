@@ -875,7 +875,9 @@ my %WORDS_WITH_TERM_BRACES = map { $_ => 1 } qw( sub return );
 # perl expects a term. That depends on what stands before the block's {:
 #
 #   nothing, a ; or a block's }   { 1 } /x/
+#   another block's {             { { 1 } /x/ }
 #   a label                       L: { 1 } /x/
+#   a package's version           package B 1.2 { } /x/
 #   a condition's )               if ($y) { 1 } /x/
 #   a word                        BEGIN { 1 } /x/, grep { 1 } /x/
 #   a named sub's declaration     sub f { 1 } /x/, sub f ($) { 1 } /x/
@@ -893,10 +895,10 @@ sub _after_statement_block {
 	return "" if ( $self->_curly_kind($cursor) || "" ) ne "block";
 	my ( $prev, $at ) = $self->_before_sub_decorations(
 		$self->_significant_before( $self->_matching_opener($cursor) ) );
-	return 1 if not $prev or $prev->isa("PPI::Token::Label");
+	return 1 if not $prev or $prev->isa("PPI::Token::Label") or $prev->isa("PPI::Token::Number");
 	my $content = $prev->content;
 	if ( $prev->isa("PPI::Token::Structure") ) {
-		return 1 if $content eq ";" or $content eq "}";
+		return 1 if $content =~ /^[;{}]$/;
 		return $self->_paren_heads_statement_block($at) if $content eq ")";
 		return "";
 	}
