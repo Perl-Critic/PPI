@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 2358 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 2364 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use Helper qw( safe_new test_statement );
@@ -712,6 +712,33 @@ AFTER_A_TERM: {
 		'PPI::Token::Structure' => '}',
 		'PPI::Token::Symbol'    => '*foo',
 	];
+	$TODO = "misparse of a * after a statement block as a multiplication";
+	test_statement '{{ 1 } *foo }' => [
+		'PPI::Statement::Compound' => '{{ 1 } *foo }',
+		'PPI::Structure::Block'    => '{{ 1 } *foo }',
+		'PPI::Token::Structure'    => '{',
+		'PPI::Statement::Compound' => '{ 1 }',
+		'PPI::Structure::Block'    => '{ 1 }',
+		'PPI::Token::Structure'    => '{',
+		'PPI::Statement'           => '1',
+		'PPI::Token::Number'       => '1',
+		'PPI::Token::Structure'    => '}',
+		'PPI::Statement'           => '*foo',
+		'PPI::Token::Symbol'       => '*foo',
+		'PPI::Token::Structure'    => '}',
+	];
+	test_statement 'package B 1.2 {} *foo' => [
+		'PPI::Statement::Package'   => 'package B 1.2 {}',
+		'PPI::Token::Word'          => 'package',
+		'PPI::Token::Word'          => 'B',
+		'PPI::Token::Number::Float' => '1.2',
+		'PPI::Structure::Block'     => '{}',
+		'PPI::Token::Structure'     => '{',
+		'PPI::Token::Structure'     => '}',
+		'PPI::Statement'            => '*foo',
+		'PPI::Token::Symbol'        => '*foo',
+	];
+	undef $TODO;
 	# A scalar filehandle is not a term: what follows it is the first
 	# element of the list (perl -e 'print $fh *STDOUT' prints the glob).
 	test_statement 'print $fh *STDOUT' => [
