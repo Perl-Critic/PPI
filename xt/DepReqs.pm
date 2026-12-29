@@ -73,8 +73,6 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |MLPerl
         # RT 129344
         |Module-AnyEvent-Helper
-        # https://github.com/Perceptyx/perl-opentracing-roles/issues/8
-        |OpenTracing-AutoScope
         # i'd rather spend the time on more broad users
         |Dist-Zilla-PluginBundle-.*|Task-.*|Acme-.*
         # requires modules that fail to install via cpm
@@ -112,6 +110,16 @@ sub cpm_install_fails {    # this lists first-level DEPs of USERs
         | Pod::Elemental::Transformer::VimHTML | Dist::Zilla::PluginBundle::Author::VDB
         | Graphics::GVG::OpenGLRenderer
     )$@x
+}
+
+sub undeclared_prereqs {    # modules that dists need, but don't declare
+	return (
+		# finds MooseX::Getopt's NoGetopt trait only with this installed
+		"App-Syndicator" => ["MooseX::Types::Path::Class"],
+		# Can go once a release of OpenTracing-Role has a fix for
+		# https://github.com/Perceptyx/perl-opentracing-roles/issues/8
+		"OpenTracing-AutoScope" => ["syntax"],
+	);
 }
 
 sub run ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
@@ -222,7 +230,8 @@ sub prepare_shard ( $class, $index, $count ) {
 	say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
 	$class->load_cpan_index;
-	my $cpm_fails = $class->cpm_install_fails;
+	my $cpm_fails  = $class->cpm_install_fails;
+	my %undeclared = $class->undeclared_prereqs;
 	my ( @testable, @requires );
 	for my $dist (@mine) {
 		my @prereqs = $class->prereqs($dist);
@@ -231,7 +240,7 @@ sub prepare_shard ( $class, $index, $count ) {
 			next;
 		}
 		push @testable, $dist;
-		push @requires, @prereqs;
+		push @requires, @prereqs, ( $undeclared{$dist} // [] )->@*;
 	}
 
 	# Test::DependentModules dies on dists whose author isn't in the CPAN index,

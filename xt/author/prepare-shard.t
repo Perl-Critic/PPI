@@ -43,11 +43,9 @@ sub run {
 	  "an index that stays empty stops the shard before it lists prereqs";
 
 	my %undeclared = ( "Foo-Dist" => ["Foo::Undeclared"], "Bar-Dist" => ["Bar::Undeclared"] );
-	my $todo       = todo "shards only install declared prereqs";
 	is prepare_shard_with_index_loaded_after( 0, %undeclared )->{cpanfile},
 	  qq[requires "Foo::Prereq";\nrequires "Foo::Undeclared";\nrequires "PPI";\n],
 	  "a shard installs the undeclared prereqs of its own dists";
-	undef $todo;
 
 	die "could not return to $start_dir: $!" unless    #
 	  chdir $start_dir;
