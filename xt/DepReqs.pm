@@ -47,6 +47,8 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |Spellunker-Perl
         # takes too long
         |RPerl
+        # tests take longer than the rest of its shard, and fail with any PPI
+        |App-karr
         # tests hang until PERL_TEST_DM_TIMEOUT stops them, with any PPI
         |WebSocket
         # t/31engine-move-overhead.t measures time and fails at random, with any PPI
