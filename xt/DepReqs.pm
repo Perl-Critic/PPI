@@ -39,10 +39,10 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         # fails tests regarding directory write permissions, probably not PPI
         |Devel-Examine-Subs
         # their dependencies don't even install
-        |Devel-ebug-HTTP|Padre-Plugin-ParserTool|Devel-PerlySense|PPI-Tester
+        |Padre-Plugin-ParserTool|Devel-PerlySense|PPI-Tester
         |Acme-ReturnValue|Bot-BasicBot-Pluggable-Module-Gitbot|Pinwheel
         |Dist-Zilla-Plugin-MetaProvides-Package|Dist-Zilla-Plugin-Readme-Brief
-        |Apache2-PPI-HTML|Net-Kafka-Producer-Avro|App-DrivePlayer
+        |Apache2-PPI-HTML|Net-Kafka-Producer-Avro
         # author parsing issue
         |Spellunker-Perl
         # takes too long
@@ -59,7 +59,6 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         # broken on cpan
         |Acme-VarMess|Module-Checkstyle|MooseX-Documenter|Perl-Achievements
         |Perl-Metrics|Ravenel|Test-LocalFunctions|UML-Class-Simple
-        |Test2-Plugin-DBBreak|Catalyst-View-EmbeddedPerl-PerRequest-ValiantRole
         # maybe broken on cpan
         |App-Grepl|App-Midgen|App-PRT|Pod-Weaver-Section-SQL
         # investigate
@@ -81,7 +80,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |Kafka|Mail-Milter-Authentication|Provision-Unix|Graphics-GVG-OpenGLRenderer
         |MarpaX-Demo-StringParser|MarpaX-Languages-Dash|App-depak Bio-ViennaNGS
         |Dist-Zilla-App-Command-Authordebs|Hyper-Developer|NIST-NVD-Store-SQLite3
-        |WWW-AdventCalendar|App-depak|Bio-ViennaNGS|Dist-Zilla-Plugin-Manifest-Write
+        |App-depak|Bio-ViennaNGS|Dist-Zilla-Plugin-Manifest-Write
         |Game-Asset-GVG-OpenGL|Perl-PrereqScanner-Scanner-Hint
         # requires modules that don't resolve
         |Dist-Zilla-PluginBundle-Author-VDB
@@ -91,7 +90,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         | Dist-Zilla-Plugin-MakeMaker-IncShareDir | Dist-Zilla-Plugin-Prereqs-From-cpmfile
         | Farabi | GraphViz2-Marpa | GraphViz2-Marpa-PathUtils | Graphics-GVG-SVG
         | Kafka-Producer-Avro | MarpaX-Languages-PowerBuilder | Net-Async-OpenExchRates
-        | Perl-Critic-Policy-PreferredModules | Pg-Corruption | PowerBuilder-DataWindow
+        | Pg-Corruption | PowerBuilder-DataWindow
         | Test-Kwalitee-Extra | Test-Legal | Test-Perl-Metrics-Simple
     )$@x
 }
@@ -107,7 +106,7 @@ sub cpm_install_fails {    # this lists first-level DEPs of USERs
         | RNA | Razor2::Client::Agent | Some::Module | Tie::File::Timestamp | WordPress::Grep
         | die | perlbench | ptkdb | require | GraphViz2 | Bio::DB::Sam | File::LibMagic
         | OpenGL | Perl::Squish | Text::VimColor | DhMakePerl::Utils | HTTP::Server::Simple::Static
-        | Pod::Elemental::Transformer::VimHTML | Dist::Zilla::PluginBundle::Author::VDB
+        | Dist::Zilla::PluginBundle::Author::VDB
         | Graphics::GVG::OpenGLRenderer
     )$@x
 }
