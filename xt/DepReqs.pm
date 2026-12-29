@@ -51,6 +51,9 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |App-karr
         # tests hang until PERL_TEST_DM_TIMEOUT stops them, with any PPI
         |WebSocket
+        # tests hang like that without Sereal.  Can go once a release after 0.003 has
+        # https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic/pull/4
+        |App-fperlcritic
         # t/31engine-move-overhead.t measures time and fails at random, with any PPI
         |Chess-Plisco
         # broken on cpan
