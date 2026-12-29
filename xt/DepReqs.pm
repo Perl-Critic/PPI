@@ -41,10 +41,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         # their dependencies don't even install
         |Padre-Plugin-ParserTool|Devel-PerlySense|PPI-Tester
         |Acme-ReturnValue|Bot-BasicBot-Pluggable-Module-Gitbot|Pinwheel
-        |Dist-Zilla-Plugin-MetaProvides-Package|Dist-Zilla-Plugin-Readme-Brief
         |Apache2-PPI-HTML|Net-Kafka-Producer-Avro
-        # author parsing issue
-        |Spellunker-Perl
         # takes too long
         |RPerl
         # tests take longer than the rest of its shard, and fail with any PPI
@@ -58,7 +55,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |Chess-Plisco
         # broken on cpan
         |Acme-VarMess|Module-Checkstyle|MooseX-Documenter|Perl-Achievements
-        |Perl-Metrics|Ravenel|Test-LocalFunctions|UML-Class-Simple
+        |Perl-Metrics|Ravenel|UML-Class-Simple
         # maybe broken on cpan
         |App-Grepl|App-Midgen|App-PRT|Pod-Weaver-Section-SQL
         # investigate
@@ -80,8 +77,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |Kafka|Mail-Milter-Authentication|Provision-Unix|Graphics-GVG-OpenGLRenderer
         |MarpaX-Demo-StringParser|MarpaX-Languages-Dash|App-depak Bio-ViennaNGS
         |Dist-Zilla-App-Command-Authordebs|Hyper-Developer|NIST-NVD-Store-SQLite3
-        |App-depak|Bio-ViennaNGS|Dist-Zilla-Plugin-Manifest-Write
-        |Game-Asset-GVG-OpenGL|Perl-PrereqScanner-Scanner-Hint
+        |App-depak|Bio-ViennaNGS|Game-Asset-GVG-OpenGL
         # requires modules that don't resolve
         |Dist-Zilla-PluginBundle-Author-VDB
         # fail on master
