@@ -95,8 +95,6 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         | Kafka-Producer-Avro | MarpaX-Languages-PowerBuilder | Net-Async-OpenExchRates
         | Perl-Critic-Policy-PreferredModules | Pg-Corruption | PowerBuilder-DataWindow
         | Test-Kwalitee-Extra | Test-Legal | Test-Perl-Metrics-Simple
-        # https://github.com/uperl/Perl-Critic-Plicease/pull/9
-        | Perl-Critic-Plicease
     )$@x
 }
 
