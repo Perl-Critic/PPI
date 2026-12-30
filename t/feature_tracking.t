@@ -2,7 +2,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 23 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 25 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 
 use PPI ();
@@ -580,6 +580,12 @@ PAREN_LIST_NO_WARNINGS: {
 PLAIN_AND_PAREN_ARGUMENTS: {
 	ok( PPI::Document->new( \'use feature "try", ("signatures");' ),
 	  "plain and parenthesized feature arguments parse together" );
+}
+
+UNFINISHED_QUOTE_ARGUMENT: {
+	$TODO = "documents that end in a feature argument with a bare q or qq do not parse";
+	ok( PPI::Document->new( \"use feature $_" ), "use feature $_" ) for qw( q qq );
+	undef $TODO;
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );
