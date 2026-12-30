@@ -17,6 +17,8 @@ Revision history for Perl extension PPI
 	  use feature ("signatures", "try")
 	- fix parse failure when a plain feature argument is next to a
 	  parenthesized one, as in use feature "try", ("signatures")
+	- fix parse failure when a document ends in use feature q or
+	  use feature qq, with no delimiter yet
 
 1.298   2026-12-27 02:45:43Z
 	- fix complete dying with "CODE INCOMPLETE" when the last statement is

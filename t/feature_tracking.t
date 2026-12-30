@@ -583,9 +583,7 @@ PLAIN_AND_PAREN_ARGUMENTS: {
 }
 
 UNFINISHED_QUOTE_ARGUMENT: {
-	$TODO = "documents that end in a feature argument with a bare q or qq do not parse";
 	ok( PPI::Document->new( \"use feature $_" ), "use feature $_" ) for qw( q qq );
-	undef $TODO;
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );
