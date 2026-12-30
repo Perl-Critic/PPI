@@ -88,6 +88,7 @@ use PPI::Exception  ();
 use PPI::Exception::ParserRejection ();
 use PPI::Document ();
 use PPI::Singletons qw' %KEYWORDS %NO_OPERAND ';
+use PPI::Util       ();
 
 our $VERSION = '1.299';
 
@@ -485,6 +486,11 @@ sub _fill_line {
 		# of the line, and the rest should just cascade out.
 		$self->{line_cursor} = $self->{line_length};
 		return 0;
+	}
+
+	# Recode if needed
+	if ( PPI::Util::HAVE_UNICODE && $self->{feature_set}{+PPI::Util::USE_UTF8} ) {
+	    utf8::decode($line);
 	}
 
 	# Populate the appropriate variables
@@ -1104,7 +1110,27 @@ sub __current_token_is_forced_word {
 
 sub _features {
 	my ( $self, $arg ) = @_;
-	return $arg ? $self->{feature_set} = $arg : $self->{feature_set} || {};
+	if ( $arg ) {
+		if ( PPI::Util::HAVE_UNICODE && ( $arg->{+PPI::Util::USE_UTF8} xor $self->{feature_set}{+PPI::Util::USE_UTF8} ) ) {
+			my $pos = defined $self->{line_resume} ? $self->{line_resume} : $self->{line_cursor};
+			substr $self->{line}, 0, $pos, '';
+			if ( $arg->{+PPI::Util::USE_UTF8} ) {
+				utf8::decode( $self->{line} );
+			} else {
+				utf8::encode( $self->{line} );
+			}
+			$self->{line_length} = length $self->{line};
+			if ( defined $self->{line_resume} ) {
+			    $self->{line_cursor} = $self->{line_length} + 1;
+			    $self->{line_resume} = 0;
+			} else {
+			    $self->{line_cursor} = 0;
+			}
+		}
+		return $self->{feature_set} = $arg;
+	} else {
+		return $self->{feature_set} || {};
+	}
 }
 
 sub _current_token_has_signatures_active { shift->{feature_set}{signatures} }

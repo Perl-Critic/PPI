@@ -15,6 +15,8 @@ our @EXPORT_OK = qw{ _Document _slurp };
 # 5.8.7 was the first version to resolve the notorious
 # "unicode length caching" bug.
 use constant HAVE_UNICODE => !! ( $] >= 5.008007 );
+# Out-of-band 'feature' for 'use utf8;'
+use constant USE_UTF8 => 'use utf8';
 
 # Common reusable true and false functions
 # This makes it easy to upgrade many places in PPI::XS

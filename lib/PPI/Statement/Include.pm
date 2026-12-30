@@ -51,6 +51,7 @@ use Safe::Isa '$_call_if_object';
 
 use PPI::Statement                 ();
 use PPI::Statement::Include::Perl6 ();
+use PPI::Util                      ();
 
 our $VERSION = '1.299';
 
@@ -301,6 +302,9 @@ sub feature_mods {
 	}
 	elsif ( $module eq "Syntax::Keyword::Try" ) {
 		return { try => $on_or_off ? "Syntax::Keyword::Try" : 0 };
+	}
+	elsif ( $module eq 'utf8' ) {
+		return { PPI::Util::USE_UTF8, $on_or_off ? 'perl' : 0 };
 	}
 
 	return;

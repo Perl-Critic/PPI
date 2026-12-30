@@ -43,7 +43,7 @@ foreach my $dir (
 push @files, find_files( 't' );
 
 # Declare our plan
-Test::More::plan( tests => ($ENV{AUTHOR_TESTING} ? 1 : 0) + scalar(@files) * 10 - 1 );
+Test::More::plan( tests => ($ENV{AUTHOR_TESTING} ? 1 : 0) + scalar(@files) * 10 );
 
 
 
@@ -76,7 +76,11 @@ sub roundtrip_ok {
 
 		# Load the file as a Document
 		SKIP: {
-			skip( 'Ignoring 14_charset.t', 7 ) if $file =~ /14_charset/;
+			skip( 'Ignoring 14_charset.t', 8 ) if $file =~ /14_charset/;
+			# We skip this because it plays Unicode games
+			# that this harness would have to be much more
+			# complicated to deal with.
+			skip( 'Ignoring use_utf8.t', 8 ) if $file =~ /use_utf8/;
 
 			my $Document = safe_new $file;
 			ok( $Document, "$file: ->new returned true" );

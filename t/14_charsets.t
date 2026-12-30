@@ -74,8 +74,5 @@ END_CODE
 	use Encode ();
 	my $bytes = Encode::encode('utf8', 'use utf8; my %h = ( κλειδί => "Clé" );');
 	ok(!utf8::is_utf8($bytes), "utf8 flag not set on byte string");
-	{
-	    local $TODO = "Fix CRASH";
-	    good_ok( $bytes, "Hash with greek key in bytes string"          );
-	}
+	good_ok( $bytes, "Hash with greek key in bytes string"          );
 }

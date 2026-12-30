@@ -79,6 +79,10 @@ sub __TOKENIZER__on_line_start {
 	      return $t->_error("$bom_types{$bom} is not supported");
 	   }
 
+	   # NOTE: If you are workin on decoding the file based on the
+	   # BOM, you will need to integrate this with the selective
+	   # decoding connected with 'use utf8;'. See PPI::Tokenizer,
+	   # particularly _fill_line() and _features().
 	   $t->_new_token('BOM', $bom) or return undef;
 	   $t->{line_cursor} += length $bom;
 	}
