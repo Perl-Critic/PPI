@@ -2,7 +2,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 21 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 22 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 
 use PPI ();
@@ -568,6 +568,15 @@ SAME_LINE_FEATURE: {
 		'PPI::Token::Structure',     '}',
 	  ],
 	  "no feature disables signatures for the rest of its line";
+}
+
+PAREN_LIST_NO_WARNINGS: {
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	PPI::Document->new( \'use feature ("signatures", "try");' );
+	$TODO = "warnings about whitespace in parenthesized feature lists";
+	is_deeply \@warnings, [], "no warnings from a parenthesized feature list";
+	undef $TODO;
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );
