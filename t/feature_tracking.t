@@ -2,7 +2,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 25 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
+use Test::More tests => 28 + ( $ENV{AUTHOR_TESTING} ? 1 : 0 );
 
 
 use PPI ();
@@ -413,6 +413,66 @@ END_PERL
 		'PPI::Token::Structure',      '}',
 	  ],
 	  "simple custom boilerplate modules";
+}
+
+CPAN_MOJO_BASE: {
+	$TODO = "misparse of signatures as prototypes after use Mojo::Base -signatures";
+	test_document
+	  <<'END_PERL',
+		use Mojo::Base 'Mojolicious', -signatures;
+		sub meep($) {}
+END_PERL
+	  [
+		'PPI::Statement::Include',    'use Mojo::Base \'Mojolicious\', -signatures;',
+		'PPI::Token::Word',           'use',
+		'PPI::Token::Word',           'Mojo::Base',
+		'PPI::Token::Quote::Single',  '\'Mojolicious\'',
+		'PPI::Token::Operator',       ',',
+		'PPI::Token::Word',           '-signatures',
+		'PPI::Token::Structure',      ';',
+		'PPI::Statement::Sub',        'sub meep($) {}',
+		'PPI::Token::Word',           'sub',
+		'PPI::Token::Word',           'meep',
+		'PPI::Structure::Signature',  '($)',
+		'PPI::Token::Structure',      '(',
+		'PPI::Statement::Expression', '$',
+		'PPI::Token::Symbol',         '$',
+		'PPI::Token::Structure',      ')',
+		'PPI::Structure::Block',      '{}',
+		'PPI::Token::Structure',      '{',
+		'PPI::Token::Structure',      '}',
+	  ],
+	  "Mojo::Base with -signatures";
+	undef $TODO;
+	test_document
+	  [ feature_mods => { signatures => "perl" } ],
+	  <<'END_PERL',
+		use Mojo::Base -base;
+		sub meep($) {}
+END_PERL
+	  [
+		'PPI::Statement::Include',    'use Mojo::Base -base;',
+		'PPI::Token::Word',           'use',
+		'PPI::Token::Word',           'Mojo::Base',
+		'PPI::Token::Word',           '-base',
+		'PPI::Token::Structure',      ';',
+		'PPI::Statement::Sub',        'sub meep($) {}',
+		'PPI::Token::Word',           'sub',
+		'PPI::Token::Word',           'meep',
+		'PPI::Structure::Signature',  '($)',
+		'PPI::Token::Structure',      '(',
+		'PPI::Statement::Expression', '$',
+		'PPI::Token::Symbol',         '$',
+		'PPI::Token::Structure',      ')',
+		'PPI::Structure::Block',      '{}',
+		'PPI::Token::Structure',      '{',
+		'PPI::Token::Structure',      '}',
+	  ],
+	  "Mojo::Base without -signatures leaves signatures enabled";
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	PPI::Document->new( \'use Mojo::Base $parent;' );
+	is_deeply \@warnings, [], "no warnings from a variable as parent class";
 }
 
 CPAN_MODERN_PERL: {
