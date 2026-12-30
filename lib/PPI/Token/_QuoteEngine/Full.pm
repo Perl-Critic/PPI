@@ -384,7 +384,9 @@ sub _fill_braced {
 # In a scalar context, get the number of sections
 # In an array context, get the section information
 sub _sections {
-	wantarray ? @{$_[0]->{sections}} : scalar @{$_[0]->{sections}}
+	# an operator at the end of the document has no sections yet
+	my @sections = @{ $_[0]->{sections} || [] };
+	return @sections;
 }
 
 # Get a section's content

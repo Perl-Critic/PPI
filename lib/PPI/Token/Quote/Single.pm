@@ -64,6 +64,7 @@ my %UNESCAPE = (
 sub literal {
 	# Unescape \\ and \' ONLY
 	my $str = $_[0]->string;
+	return if !defined $str;
 	$str =~ s/(\\.)/$UNESCAPE{$1} || $1/ge;
 	return $str;
 }

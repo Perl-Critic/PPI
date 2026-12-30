@@ -291,6 +291,11 @@ sub feature_mods {
 		my $wants_signatures = grep /-signatures/, $self->_decompose_arguments;
 		return { signatures => $wants_signatures ? "perl" : 0 };
 	}
+	elsif ( $module eq "Mojo::Base" ) {
+		return { signatures => "perl" }
+		  if $on_or_off
+		  and grep $_ eq "-signatures", $self->_decompose_arguments;
+	}
 	elsif ( $module eq "Modern::Perl" ) {
 		my $v = $self->module_version->$_call_if_object("literal") || 0;
 		return { signatures => $v >= 2023 ? "perl" : 0 };
@@ -310,20 +315,22 @@ sub _decompose_arguments {
 	my ($self) = @_;
 	my @args = $self->arguments;
 	while ( grep ref, @args ) {
-		@args = map $self->_decompose_argument($_), @args;
+		@args = map ref $_ ? $self->_decompose_argument($_) : $_, @args;
 	}
 	return @args;
 }
 
 sub _decompose_argument {
 	my ( $self, $arg ) = @_;
-	return $arg->children
+	return $arg->schildren
 	  if $arg->isa("PPI::Structure::List")
 	  or $arg->isa("PPI::Statement::Expression");
 	my $as_text = $arg->can("literal") || $arg->can("string");
 	return $as_text->($arg) if $as_text;
 	return if $arg->isa("PPI::Token::Operator")
 	  or $arg->content eq ",";
+	# the parent class can be any expression
+	return if $self->module eq "Mojo::Base";
 	warn "possibly unrecognized feature because of unknown arg decompose"
 	 . " type: '$arg' : " . ref $arg;
 	return;
