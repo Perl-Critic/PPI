@@ -39,7 +39,7 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         # fails tests regarding directory write permissions, probably not PPI
         |Devel-Examine-Subs
         # their dependencies don't even install
-        |Padre-Plugin-ParserTool|Devel-PerlySense|PPI-Tester
+        |Padre-Plugin-ParserTool|PPI-Tester
         |Acme-ReturnValue|Bot-BasicBot-Pluggable-Module-Gitbot|Pinwheel
         |Apache2-PPI-HTML|Net-Kafka-Producer-Avro
         # takes too long
@@ -100,7 +100,7 @@ sub cpm_install_fails {    # this lists first-level DEPs of USERs
         | Mojo::Promise::Rile::HigherOrder | NicTool | Parse::DebianChangelog | PathTools
         | PeGS::PDF | Perl::Critic::DEVELOPER | Pod::Simple::Subclassing | Proc::ProcessTable
         | RNA | Razor2::Client::Agent | Some::Module | Tie::File::Timestamp | WordPress::Grep
-        | die | perlbench | ptkdb | require | GraphViz2 | Bio::DB::Sam | File::LibMagic
+        | die | perlbench | ptkdb | require | Bio::DB::Sam | File::LibMagic
         | OpenGL | Perl::Squish | Text::VimColor | DhMakePerl::Utils | HTTP::Server::Simple::Static
         | Dist::Zilla::PluginBundle::Author::VDB
         | Graphics::GVG::OpenGLRenderer
