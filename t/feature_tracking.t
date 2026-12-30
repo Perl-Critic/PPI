@@ -416,7 +416,6 @@ END_PERL
 }
 
 CPAN_MOJO_BASE: {
-	$TODO = "misparse of signatures as prototypes after use Mojo::Base -signatures";
 	test_document
 	  <<'END_PERL',
 		use Mojo::Base 'Mojolicious', -signatures;
@@ -443,7 +442,6 @@ END_PERL
 		'PPI::Token::Structure',      '}',
 	  ],
 	  "Mojo::Base with -signatures";
-	undef $TODO;
 	test_document
 	  [ feature_mods => { signatures => "perl" } ],
 	  <<'END_PERL',
