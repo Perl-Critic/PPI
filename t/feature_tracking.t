@@ -578,10 +578,8 @@ PAREN_LIST_NO_WARNINGS: {
 }
 
 PLAIN_AND_PAREN_ARGUMENTS: {
-	$TODO = "documents with a plain and a parenthesized feature argument do not parse";
 	ok( PPI::Document->new( \'use feature "try", ("signatures");' ),
 	  "plain and parenthesized feature arguments parse together" );
-	undef $TODO;
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );

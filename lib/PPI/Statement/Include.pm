@@ -310,7 +310,7 @@ sub _decompose_arguments {
 	my ($self) = @_;
 	my @args = $self->arguments;
 	while ( grep ref, @args ) {
-		@args = map $self->_decompose_argument($_), @args;
+		@args = map ref $_ ? $self->_decompose_argument($_) : $_, @args;
 	}
 	return @args;
 }
