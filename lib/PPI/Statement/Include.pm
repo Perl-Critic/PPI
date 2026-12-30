@@ -317,7 +317,7 @@ sub _decompose_arguments {
 
 sub _decompose_argument {
 	my ( $self, $arg ) = @_;
-	return $arg->children
+	return $arg->schildren
 	  if $arg->isa("PPI::Structure::List")
 	  or $arg->isa("PPI::Statement::Expression");
 	my $as_text = $arg->can("literal") || $arg->can("string");

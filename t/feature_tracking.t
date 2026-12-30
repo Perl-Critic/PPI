@@ -574,9 +574,7 @@ PAREN_LIST_NO_WARNINGS: {
 	my @warnings;
 	local $SIG{__WARN__} = sub { push @warnings, @_ };
 	PPI::Document->new( \'use feature ("signatures", "try");' );
-	$TODO = "warnings about whitespace in parenthesized feature lists";
 	is_deeply \@warnings, [], "no warnings from a parenthesized feature list";
-	undef $TODO;
 }
 
 ok( PPI::Tokenizer->new( \"d()" )->all_tokens, "bare tokenizer auto-vivifies document object" );
