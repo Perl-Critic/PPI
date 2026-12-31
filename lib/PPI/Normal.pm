@@ -174,8 +174,8 @@ sub process {
 	# PPI::Normal objects are reusable, but not re-entrant
 	return undef if $self->{Document};
 
-	# Get or create the document
-	$self->{Document} = _Document(shift) or return undef;
+	# Get or create the document; release the guard when this call unwinds.
+	local $self->{Document} = _Document(shift) or return undef;
 
 	# Work out what functions we need to call
 	my @functions = map { @{ $LAYER{$_} } } ( 1 .. $self->layer );
@@ -193,8 +193,6 @@ sub process {
 		functions => \@functions,
 	) or return undef;
 
-	# Done, clean up
-	delete $self->{Document};
 	return $Normalized;
 }
 
